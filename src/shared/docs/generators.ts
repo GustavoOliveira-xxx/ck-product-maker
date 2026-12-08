@@ -297,15 +297,21 @@ export function ddl(spec: ProjectSpec): string {
   return out.join("\n\n");
 }
 
+export function erMermaid(spec: ProjectSpec): string {
+  const ents = active(spec.dataModel.entities);
+  const ids = new Set(ents.map((e) => e.id));
+  const card = { "1:1": "||--||", "1:N": "||--o{", "N:1": "}o--||", "N:N": "}o--o{" } as const;
+  return [
+    "erDiagram",
+    ...spec.dataModel.relationships.filter((r) => ids.has(r.from) && ids.has(r.to)).map((r) => `  ${mermaidId(entityName(spec, r.from))} ${card[r.cardinality]} ${mermaidId(entityName(spec, r.to))} : "${(r.description || "relaciona").replace(/"/g, "'").slice(0, 40)}"`),
+    ...ents.map((e) => `  ${mermaidId(e.name)} {\n${e.attributes.map((a) => `    ${mermaidId(a.type)} ${mermaidId(a.name)}${a.name === "id" ? " PK" : /_id$/.test(a.name) ? " FK" : ""}`).join("\n")}\n  }`),
+  ].join("\n");
+}
+
 export function dataModelDoc(ctx: DocContext): string {
   const { spec } = ctx;
   const ents = active(spec.dataModel.entities);
-  const card = { "1:1": "||--||", "1:N": "||--o{", "N:1": "}o--||", "N:N": "}o--o{" } as const;
-  const er = [
-    "erDiagram",
-    ...spec.dataModel.relationships.map((r) => `  ${mermaidId(entityName(spec, r.from))} ${card[r.cardinality]} ${mermaidId(entityName(spec, r.to))} : "${(r.description || "relaciona").replace(/"/g, "'").slice(0, 40)}"`),
-    ...ents.map((e) => `  ${mermaidId(e.name)} {\n${e.attributes.map((a) => `    ${mermaidId(a.type)} ${mermaidId(a.name)}${a.name === "id" ? " PK" : /_id$/.test(a.name) ? " FK" : ""}`).join("\n")}\n  }`),
-  ].join("\n");
+  const er = erMermaid(spec);
   return join(
     header(ctx, "Modelo de dados", "Documento da fase 05 (Modelagem). Entidades, atributos, relacionamentos, restrições e estrutura inicial do banco."),
     "## 1. Diagrama entidade-relacionamento",

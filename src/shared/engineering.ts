@@ -23,6 +23,39 @@ function splitActions(text: string): string[] {
     .filter((s) => s.length > 6 && s.length < 300);
 }
 
+const actionVerbs: Array<[RegExp, string]> = [
+  [/^gerenci/, "Gerenciar"], [/^control/, "Controlar"], [/^cadastr/, "Cadastrar"], [/^agend/, "Agendar"], [/^envi/, "Enviar"],
+  [/^acompanh/, "Acompanhar"], [/^registr/, "Registrar"], [/^emit/, "Emitir"], [/^vend/, "Vender"], [/^reserv/, "Reservar"],
+  [/^organiz/, "Organizar"], [/^monitor/, "Monitorar"], [/^consult/, "Consultar"], [/^public/, "Publicar"], [/^receb/, "Receber"],
+  [/^lanc/, "Lançar"], [/^administr/, "Administrar"], [/^comprar|^compr[ae]/, "Comprar"], [/^solicit/, "Solicitar"], [/^aprov/, "Aprovar"],
+];
+
+export function ideaActions(text: string): string[] {
+  const out: string[] = [];
+  const words = text.split(/(?<=[.;!?])\s+/);
+  for (const sentence of words) {
+    const tokens = sentence.split(/\s+/);
+    for (let i = 0; i < tokens.length; i++) {
+      const w = normalizeText(tokens[i]).replace(/[^a-z]/g, "");
+      const verb = actionVerbs.find(([re]) => re.test(w))?.[1];
+      if (!verb || w.length < 5) continue;
+      const rest = tokens.slice(i + 1).join(" ").split(/[.;:!?]|\b(?:para|que|com o objetivo|onde|quando|porque)\b/)[0];
+      const objects = rest.split(/,|\s+e\s+|\s+ou\s+/).map((o) => o.trim().replace(/^(as|os|a|o|suas|seus|sua|seu)\s+/i, "")).filter((o) => o.length > 2 && o.split(/\s+/).length <= 6);
+      let current = verb;
+      for (const o of objects.slice(0, 8)) {
+        const [first, ...tail] = o.split(/\s+/);
+        const other = actionVerbs.find(([re]) => re.test(normalizeText(first).replace(/[^a-z]/g, "")))?.[1];
+        if (other && tail.length) {
+          current = other;
+          out.push(`${current} ${tail.join(" ").replace(/^(as|os|a|o)\s+/i, "")}`);
+        } else out.push(`${current} ${o}`);
+      }
+      break;
+    }
+  }
+  return [...new Set(out)].slice(0, 12);
+}
+
 function capitalize(s: string): string {
   return s ? s[0].toUpperCase() + s.slice(1) : s;
 }
@@ -85,6 +118,16 @@ export function synthesizeDiscovery(input: ProjectSpec, templateId: string): { s
       addReq("functional", title, `Derivado da resposta de descoberta: "${answer.slice(0, 140)}"`, "P0");
       addFeature(action, spec.requirements.find((r) => sameText(r.title, title))?.id, "P0");
     }
+  }
+  if (!answersOf(spec, "core_features").length) {
+    const source = [...answersOf(spec, "idea"), spec.vision.solution].filter(Boolean).join(". ");
+    const derived = ideaActions(source);
+    for (const action of derived) {
+      const title = `O sistema deverá permitir: ${action}.`;
+      addReq("functional", title, "Derivado da ideia inicial. Confirme na Descoberta, no tópico de funcionalidades principais.", "P1");
+      addFeature(action, spec.requirements.find((r) => sameText(r.title, title))?.id, "P0");
+    }
+    if (derived.length) report.notes.push("Funcionalidades derivadas da ideia inicial porque o tópico de funcionalidades principais ainda não foi respondido.");
   }
   for (const k of spec.knowledge.filter((x) => x.dimension === "suggestion" && x.status === "confirmed")) {
     const title = k.statement.replace(/\.$/, "") + ".";

@@ -189,13 +189,13 @@ export async function listModels(cfg: ProviderConfig): Promise<string[]> {
   }
 }
 
-export async function testConnection(cfg: ProviderConfig): Promise<{ ok: true; models: string[]; reply: string }> {
+export async function testConnection(cfg: ProviderConfig, impl: { chat: typeof chat; listModels: typeof listModels } = { chat, listModels }): Promise<{ ok: true; models: string[]; reply: string }> {
   let models: string[] = [];
   try {
-    models = await listModels(cfg);
+    models = await impl.listModels(cfg);
   } catch (e) {
     if (e instanceof ProviderError && e.kind === "auth") throw e;
   }
-  const res = await chat(cfg, { system: "Responda apenas com a palavra OK.", messages: [{ role: "user", content: "Teste de conexão do CK Product Maker." }], maxTokens: 2000, timeoutMs: 60000 });
+  const res = await impl.chat(cfg, { system: "Responda apenas com a palavra OK.", messages: [{ role: "user", content: "Teste de conexão do CK Product Maker." }], maxTokens: 2000, timeoutMs: 60000 });
   return { ok: true, models, reply: res.text.trim().slice(0, 100) };
 }

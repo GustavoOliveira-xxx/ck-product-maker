@@ -71,10 +71,7 @@ export async function authRoutes(app: FastifyInstance) {
     return { hasUsers: n > 0, canRegister: await canSelfRegister(app), registration: app.ctx.config.registration };
   });
 
-  app.get("/api/auth/me", async (req) => {
-    if (!req.user) throw unauthorized();
-    return { user: req.user };
-  });
+  app.get("/api/auth/me", async (req) => ({ user: req.user ?? null }));
 
   app.post("/api/auth/register", { config: { rateLimit: { max: 10, timeWindow: "1 minute" } } }, async (req, reply) => {
     const body = parseBody(z.object({ name, email, password }), req.body);

@@ -328,7 +328,7 @@ export async function projectRoutes(app: FastifyInstance) {
       return sendFile(reply, `${base}-especificacao.json`, "application/json; charset=utf-8", Buffer.from(JSON.stringify({ format: "ck-product-maker/spec", version: 1, exportedAt: nowIso(), project: { id: project.id, name: project.name, description: project.description, templateId: project.templateId, revision: project.revision, status: project.status }, spec: project.spec, assets: ctx.assets.map(({ id, name, kind, label, notes, path }) => ({ id, name, kind, label, notes, path })) }, null, 2)));
     }
     if (format === "md") {
-      const body = docs.filter((d) => d.path.endsWith(".md")).map((d) => `<!-- ${d.path} -->\n\n${d.content}`).join("\n\n---\n\n");
+      const body = docs.filter((d) => d.path.endsWith(".md")).map((d) => `> Arquivo: ${d.path}\n\n${d.content}`).join("\n\n---\n\n");
       return sendFile(reply, `${base}-especificacao.md`, "text/markdown; charset=utf-8", Buffer.from(body));
     }
     if (format !== "zip") throw badRequest("Formato desconhecido. Use zip, json ou md.");

@@ -154,7 +154,7 @@ function collect(text: string, lexicon: Array<[RegExp, string]>): string[] {
 export function extractSignals(raw: string): Signals {
   const text = normalizeText(raw);
   const flags = Object.fromEntries(flagLexicon.map(([flag, re]) => [flag, re.test(text)])) as Record<SignalFlag, boolean>;
-  const roles = collect(text, roleLexicon);
+  const roles = collect(text.replace(/\b(e|eh|sera|seria|como) (um|o) cliente\b|\bclientes? (separad|distint|independent|isolad)\w*|\b(cada|varios|diferentes|novos) clientes?\b/g, " "), roleLexicon);
   const organizations = collect(text, organizationLexicon);
   if (organizations.length > 0 && /\b(cada|varias|varios|diversas|multiplas)\b/.test(text)) flags.multiTenant = flags.multiTenant || /\bcada\b/.test(text);
   if (flags.minors && roles.includes("Responsável")) flags.guardians = true;

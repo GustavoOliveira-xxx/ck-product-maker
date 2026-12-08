@@ -2,7 +2,7 @@ import type { Db } from "../db/driver";
 import type { AppConfig } from "../config";
 import type { Vault } from "../crypto";
 import { nowIso, uid } from "../../shared/ids";
-import { chat, ProviderError, providerCatalog, type ProviderConfig, type ProviderId } from "./providers";
+import { chat, listModels, ProviderError, providerCatalog, testConnection, type ProviderConfig, type ProviderId } from "./providers";
 import { extractJson, type AgentTask } from "./agents";
 
 export interface ResolvedProvider extends ProviderConfig {
@@ -37,8 +37,19 @@ export type ChatFn = (cfg: ProviderConfig, req: Parameters<typeof chat>[1]) => R
 
 let chatImpl: ChatFn = chat;
 
-export function setChatImplementation(fn: ChatFn | null) {
+let modelsImpl: typeof listModels = listModels;
+
+export function setChatImplementation(fn: ChatFn | null, models?: typeof listModels | null) {
   chatImpl = fn ?? chat;
+  modelsImpl = models ?? (fn ? async () => [] : listModels);
+}
+
+export function testProvider(cfg: ProviderConfig) {
+  return testConnection(cfg, { chat: chatImpl, listModels: modelsImpl });
+}
+
+export function providerModels(cfg: ProviderConfig) {
+  return modelsImpl(cfg);
 }
 
 export function envProviders(config: AppConfig): ResolvedProvider[] {

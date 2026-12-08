@@ -5,8 +5,8 @@ import { agentRoles } from "../../shared/methodology";
 import { maskKey } from "../crypto";
 import { badRequest, notFound } from "../errors";
 import { parseBody, requireUser } from "../context";
-import { listModels, ProviderError, providerCatalog, testConnection, type ProviderId } from "../ai/providers";
-import { aiPreferences, aiStatus, decryptRow, describeAiError, envProviders, resolveProvider, setSetting, userProviders, type ProviderRow } from "../ai/service";
+import { ProviderError, providerCatalog, type ProviderId } from "../ai/providers";
+import { aiPreferences, aiStatus, decryptRow, describeAiError, envProviders, providerModels, resolveProvider, setSetting, testProvider, userProviders, type ProviderRow } from "../ai/service";
 
 const providerIds = ["anthropic", "openai", "gemini", "openrouter"] as const;
 const baseUrl = z.string().trim().max(300).refine((v) => !v || /^https:\/\/[^\s]+$/i.test(v) || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/[^\s]*)?$/i.test(v), "Use uma URL HTTPS válida.").default("");
@@ -86,7 +86,7 @@ export async function aiRoutes(app: FastifyInstance) {
     const p = await resolveProvider(app.ctx, u.id, req.params.id);
     if (!p) throw notFound("Provedor não encontrado.");
     try {
-      const r = await testConnection(p);
+      const r = await testProvider(p);
       if (p.origin === "user") await db().run("UPDATE ai_providers SET status = 'ok', last_error = '', last_tested_at = ? WHERE id = ? AND owner_id = ?", [nowIso(), p.id, u.id]);
       return { ok: true, reply: r.reply, models: r.models.slice(0, 200) };
     } catch (e) {
@@ -101,7 +101,7 @@ export async function aiRoutes(app: FastifyInstance) {
     const p = await resolveProvider(app.ctx, u.id, req.params.id);
     if (!p) throw notFound("Provedor não encontrado.");
     try {
-      return { models: await listModels(p) };
+      return { models: await providerModels(p) };
     } catch (e) {
       throw badRequest(describeAiError(e));
     }
