@@ -2,58 +2,62 @@
 
 Registro das escolhas que moldam o CK Product Maker e o motivo de cada uma.
 
-## D01. Uma aplicação, um processo
+## D01. Somente GitHub Pages
 
-Cliente e API são servidos pelo mesmo processo Node. Isso elimina CORS, simplifica o cookie de sessão e permite publicar em qualquer plataforma com um único serviço.
+O produto é um site estático, sem servidor próprio. Publicar é só fazer push: o GitHub Actions testa, constrói e publica. Não há custo de hospedagem, banco ou manutenção de infraestrutura.
 
-## D02. Domínio compartilhado entre cliente e servidor
+## D02. Núcleo local com o mesmo contrato da API
 
-Metodologia, validação e geradores ficam em `src/shared`. A pré-visualização na tela e o arquivo exportado saem do mesmo código, então não existe divergência entre o que se revisa e o que se entrega.
+A lógica que antes vivia num servidor virou `src/core`, que roda no navegador e responde aos mesmos caminhos `/api/...`. O cliente quase não mudou, e os testes de integração exercitam o mesmo contrato sem precisar de navegador.
 
-## D03. Funcionar sem IA
+## D03. Dados no IndexedDB, com backup
 
-O motor local cobre descoberta, síntese, sugestões e todos os documentos. A IA é uma camada opcional: quando falha ou não está configurada, o sistema volta ao motor local e informa a origem do resultado. Nenhum fluxo depende de uma chave.
+Sem servidor, os dados ficam no navegador de quem usa. IndexedDB suporta grandes volumes e arquivos binários. Como limpar o navegador apaga tudo, a tela de dados oferece exportação e importação de backup completo e pede armazenamento persistente ao navegador.
 
-## D04. Chaves de IA somente no servidor
+## D04. Sem login
 
-As chaves vêm de variáveis de ambiente ou são cadastradas pela interface e guardadas cifradas com AES-256-GCM derivado de `APP_SECRET`. A API nunca devolve a chave, apenas um prefixo mascarado. O navegador só conhece identificadores de provedor.
+Num app estático cada navegador já é um espaço isolado, então contas e senhas não protegeriam nada. Há apenas um perfil local com o nome que aparece como autor das versões.
 
-## D05. SQLite por padrão, PostgreSQL em produção
+## D05. Chave de IA própria, só no navegador
 
-`node:sqlite` dispensa dependências nativas e deixa o ambiente local pronto com `npm install`. Com `DATABASE_URL`, o mesmo código usa PostgreSQL. As migrações são escritas uma vez e adaptadas por dialeto.
+Cada pessoa cadastra a sua chave. Ela é cifrada com AES-GCM usando uma `CryptoKey` não exportável do próprio navegador e é enviada apenas ao provedor escolhido. Nenhuma chave existe no código, no build, no repositório ou no backup. Quem usar o produto sem chave tem o fluxo completo pelo motor local.
 
-## D06. Especificação como documento JSON versionado
+## D06. Funcionar sem IA
 
-O projeto inteiro é um `ProjectSpec` validado por Zod e salvo como JSON com número de revisão. Cada gravação cria uma versão imutável. Isso torna comparação, restauração e exportação operações diretas sobre o mesmo objeto.
+O motor local cobre descoberta, síntese, sugestões e todos os documentos. Quando a IA falha ou não está configurada, o sistema volta ao motor local e informa a origem do resultado.
 
-## D07. Revisão otimista contra perda de trabalho
+## D07. Domínio compartilhado e puro
 
-Toda gravação informa a revisão de origem. Se outra aba ou pessoa salvou antes, o servidor responde `409 revision_conflict` e o cliente oferece recarregar, sem sobrescrever nada.
+Metodologia, validação e geradores ficam em `src/shared`, sem dependência de ambiente. A pré-visualização e o arquivo exportado saem do mesmo código.
 
-## D08. Proteção de itens aprovados
+## D08. Especificação como documento versionado
 
-Alterar ou remover algo marcado como aprovado exige justificativa. O servidor detecta as violações comparando o `spec` recebido com o salvo e responde `409 approval_reason_required`; o motivo fica registrado na versão. Propostas de IA nunca alteram itens aprovados diretamente.
+O projeto inteiro é um `ProjectSpec` validado por Zod. Cada gravação cria uma versão imutável com o `spec` completo, o que torna comparação, restauração e exportação operações diretas.
 
-## D09. Identificadores estáveis e legíveis
+## D09. Revisão otimista entre abas
 
-Requisitos, funcionalidades, entidades e tarefas usam prefixos (`RF-001`, `FT-001`, `ENT-01`, `T-001`) que nunca são reaproveitados. Os documentos e os agentes de IA podem referenciá-los com segurança entre versões.
+Toda gravação informa a revisão de origem e passa por um bloqueio exclusivo (Web Locks API). Se outra aba salvou antes, a gravação é recusada com `revision_conflict` e o usuário recarrega, sem sobrescrever nada.
 
-## D10. Identidade CK fiel à fonte oficial
+## D10. Proteção de itens aprovados
 
-Logo Totem, vinheta e paleta são sincronizados do site oficial da CK Group (`npm run brand:sync`). Variantes que a fonte não oferece não são inventadas; podem ser importadas pela tela de configurações.
+Alterar ou remover algo aprovado exige justificativa, registrada na versão. Propostas de IA nunca alteram itens aprovados diretamente.
 
-## D11. Recursos pesados sob demanda
+## D11. Identificadores estáveis e legíveis
 
-Three.js, Mermaid e o emblema 3D carregam apenas quando usados, e a vinheta respeita `prefers-reduced-motion`. A primeira tela continua leve mesmo com a experiência visual completa.
+Requisitos, funcionalidades, entidades e tarefas usam prefixos (`RF-001`, `FT-001`, `ENT-01`, `T-001`) que nunca são reaproveitados, para que documentos e agentes possam referenciá-los entre versões.
 
-## D12. Proteção CSRF por cabeçalho
+## D12. HashRouter e caminhos relativos
 
-Em vez de tokens por formulário, toda escrita na API exige `x-ckpm: 1`. Navegadores não permitem que outros sites enviem esse cabeçalho sem CORS, e a API não habilita CORS.
+O GitHub Pages não reescreve rotas de SPA. Com `HashRouter` e `base: "./"`, atualizar a página e abrir links diretos funciona em qualquer subcaminho, sem `404.html` nem configuração extra.
 
-## D13. Arquivos no banco
+## D13. Identidade CK fiel à fonte oficial
 
-Imagens enviadas ficam no próprio banco. Backups e isolamento por usuário vêm de graça, e o serviço não precisa de disco persistente nem de armazenamento externo.
+Logo Totem, vinheta e paleta são sincronizados do site oficial da CK Group (`npm run brand:sync`). Variantes que a fonte não oferece não são inventadas; podem ser importadas nas configurações.
 
-## D14. Testes de ponta a ponta sem dependências extras
+## D14. Recursos pesados sob demanda
 
-O teste E2E usa o Playwright já disponível, sobe o servidor construído com banco temporário e chaves de IA vazias, e verifica também ausência de erros no console e de rolagem horizontal no celular.
+Three.js, Mermaid, o emblema 3D e o SDK da Anthropic carregam apenas quando usados, e a vinheta respeita `prefers-reduced-motion`.
+
+## D15. Testes sem servidor
+
+Os testes de integração rodam o núcleo sobre `fake-indexeddb`. O E2E serve `dist` num subcaminho igual ao do Pages e falha com erro de console, resposta 404 ou requisição externa inesperada.

@@ -13,54 +13,47 @@ O Product Maker conduz uma descoberta conversacional, organiza o conhecimento pe
 - **Identity Studio.** Identidade própria, identidade CK ou proposta gerada; paleta, tipografia, estilo, regras, pré-visualização ao vivo, verificação de contraste WCAG, logotipos e referências enviados pelo usuário, fichas técnicas de personagens e mascotes. O Product Maker não gera imagens: ele produz briefings e prompts para ferramentas especializadas.
 - **AI Delivery Center.** 19 documentos (01-project-vision.md a 10-validation-report.md, VISUAL_IDENTITY_BRIEF.md, VISUAL_DESIGN_AI_PROMPT.md, design-tokens.json, CLAUDE.md, AGENTS.md, IMPLEMENTATION_GUIDE.md, TASKS.md, prompt de desenvolvimento e README), prompts para Claude Code, Codex, agentes genéricos, IA de design e IA de imagem, edição manual com comparação e revisão por IA com proposta antes de aplicar. Exportação em ZIP, JSON e Markdown.
 - **Proteção e histórico.** Cada salvamento gera uma versão com autor, seções alteradas e motivo. Alterar algo aprovado exige motivo. Restaurar cria uma nova versão; nada é apagado. Comparação entre versões por documento.
-- **IA opcional.** Anthropic, OpenAI, Gemini e OpenRouter atrás de uma camada única. Sem provedor configurado, todo o fluxo funciona com o motor local determinístico. Em caso de falha da IA, o motor local assume (configurável) e o usuário é avisado.
+- **IA opcional, com a sua chave.** Anthropic, OpenAI, Gemini e OpenRouter atrás de uma camada única. Sem provedor configurado, todo o fluxo funciona com o motor local determinístico. Em caso de falha da IA, o motor local assume (configurável) e o usuário é avisado.
+- **Backup.** Exporta todos os projetos, versões, identidades, arquivos e preferências num único JSON e importa em qualquer navegador.
 
-## Requisitos
+## Como funciona no GitHub Pages
 
-- Node.js 22.13 ou superior (usa `node:sqlite`).
-- Opcional: PostgreSQL 14+ via `DATABASE_URL`. Sem ele, os dados ficam em SQLite local.
+O Product Maker é um site 100% estático. Não existe servidor, banco remoto nem login:
 
-## Como rodar
+- **Dados no navegador.** Projetos, versões, arquivos e preferências ficam no IndexedDB do navegador de quem usa. Cada navegador tem o seu próprio espaço; nada é enviado para o GitHub nem para outro servidor.
+- **Backup é responsabilidade de quem usa.** Limpar os dados do site apaga os projetos. Em Configurações > Perfil e dados há exportação e importação de backup, pedido de armazenamento persistente e a opção de apagar tudo.
+- **Chave de IA própria.** Cada pessoa cadastra a sua chave em Configurações > Inteligência artificial. A chave fica criptografada no IndexedDB com uma chave AES-GCM não exportável do próprio navegador e só é enviada diretamente ao provedor escolhido. Nenhuma chave existe no código, no build ou no repositório, e o backup nunca inclui chaves.
+- **Rotas com `#`.** O app usa rotas no fragmento da URL (`/#/projetos/...`), então atualizar a página ou abrir um link direto funciona sem configuração extra no Pages.
+
+## Como rodar localmente
 
 ```bash
 npm install
 ```
 
 ```bash
-cp .env.example .env
-```
-
-```bash
 npm run dev
 ```
 
-O cliente abre em `http://localhost:5173` e a API roda em `http://localhost:8787`. A primeira conta criada é a de administrador.
-
-Produção local:
+Abre em `http://localhost:5173`. Para conferir o build de produção:
 
 ```bash
 npm run build
 ```
 
 ```bash
-npm start
+npm run preview
 ```
 
-## Variáveis de ambiente
+## Publicação no GitHub Pages
 
-| Variável | Uso |
-| --- | --- |
-| `PORT`, `HOST` | Porta e interface do servidor (padrão 8787 e 0.0.0.0). |
-| `DATABASE_URL` | PostgreSQL. Vazio usa SQLite em `SQLITE_PATH`. |
-| `SQLITE_PATH` | Arquivo SQLite (padrão `./data/product-maker.db`). |
-| `APP_SECRET` | Segredo para criptografar chaves de IA. Obrigatório em produção; em desenvolvimento é gerado em `data/.secret`. |
-| `COOKIE_SECURE` | `true` em produção com HTTPS. |
-| `ALLOW_REGISTRATION` | `first-user` (padrão: só a primeira conta se cadastra), `open` ou `closed`. |
-| `MAX_UPLOAD_MB` | Limite de upload de imagens (padrão 10). |
-| `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY`, `OPENROUTER_API_KEY` | Opcionais. Disponibilizam provedores para todos os usuários sem expor a chave. |
-| `ANTHROPIC_MODEL`, `OPENAI_MODEL`, `GEMINI_MODEL`, `OPENROUTER_MODEL` | Opcionais. Modelo usado com a chave de ambiente correspondente. OpenAI só é ativada com `OPENAI_MODEL` definido. |
+O workflow `.github/workflows/pages.yml` verifica tipos, roda os testes, constrói e publica a pasta `dist` a cada push em `main` ou na branch de desenvolvimento. Para ativar uma única vez:
 
-Chaves de IA nunca vão para o navegador nem para o repositório. Chaves cadastradas pela interface ficam criptografadas (AES-256-GCM) no banco e as respostas da API mostram apenas um prefixo mascarado.
+1. No repositório, abra Settings > Pages.
+2. Em "Build and deployment", escolha **GitHub Actions** como fonte.
+3. Rode o workflow (push ou "Run workflow" na aba Actions).
+
+O site fica em `https://<usuario>.github.io/<repositorio>/`. O build usa caminhos relativos, então funciona com qualquer nome de repositório.
 
 ## Testes
 
@@ -77,10 +70,8 @@ npm run build && npm run e2e
 ```
 
 - `tests/unit`: motor de descoberta, léxico, consolidação, geradores, dependências circulares, proteção de aprovados, diff, auditoria, documentos, prompts de entrega, padrões e identidade.
-- `tests/integration`: API completa com banco em memória: autenticação, CSRF, isolamento entre usuários, concorrência por revisão, motivo obrigatório para aprovados, descoberta, geradores, validação, versões e restauração, documentos, exportação ZIP, uploads (tipo real, SVG com script, isolamento) e IA simulada (sucesso, sugestões não aprovadas, fallback local, falha sem fallback, chave nunca devolvida).
-- `tests/e2e/run.mjs`: navegador real (Playwright) percorrendo cadastro, assistente, descoberta, geradores, diagrama ER, identidade, validação, download do ZIP, histórico e layout móvel, falhando em qualquer erro de console. Defina `E2E_SHOTS=pasta` para salvar capturas.
-
-Para rodar os testes de integração contra PostgreSQL, defina `TEST_DATABASE_URL` (o esquema `public` desse banco é recriado).
+- `tests/integration`: núcleo local completo sobre IndexedDB (simulado com `fake-indexeddb`): perfil local, concorrência por revisão entre abas, motivo obrigatório para aprovados, descoberta, geradores, validação, versões e restauração, documentos, exportação ZIP, JSON e Markdown, uploads (tipo real, SVG com script), backup e importação, apagar dados, e IA simulada (sucesso, sugestões não aprovadas, fallback local, falha sem fallback, chave cifrada e fora do backup).
+- `tests/e2e/run.mjs`: serve o `dist` num subcaminho igual ao do GitHub Pages e percorre no Chromium o painel, o assistente, a descoberta, os geradores, o diagrama ER, a identidade, a validação, o download do ZIP, o histórico, a persistência após recarregar, o backup e o layout móvel. Falha em qualquer erro de console, resposta 404 ou requisição externa inesperada. Defina `E2E_SHOTS=pasta` para salvar capturas.
 
 ## Marca CK
 
@@ -90,22 +81,18 @@ Os materiais oficiais (logo Totem, ícones, vinheta, emblema 3D e fontes) vêm d
 npm run brand:sync
 ```
 
-Variações de logotipo que não existem oficialmente (monocromática, clara, escura) não foram criadas: o administrador pode importá-las em Configurações > Marca CK, assim como uma vinheta personalizada.
+Variações de logotipo que não existem oficialmente (monocromática, clara, escura) não foram criadas: podem ser importadas em Configurações > Marca e vinheta, assim como uma vinheta personalizada.
 
 ## Estrutura
 
 ```
 src/
-  shared/    domínio usado por cliente e servidor: esquema, metodologia, descoberta, engenharia, auditoria, documentos, entrega, identidade, padrões
-  server/    Fastify: rotas, serviços, banco (SQLite ou PostgreSQL), autenticação, cofre de chaves, camada de IA e agentes
+  shared/    domínio: esquema, metodologia, descoberta, engenharia, auditoria, documentos, entrega, identidade, padrões
+  core/      núcleo local que roda no navegador: IndexedDB, rotas internas, projetos, versões, arquivos, backup, cofre de chaves, camada de IA e agentes
   client/    React: páginas, workspace do projeto (13 seções), componentes, marca CK
 tests/       unit, integration, e2e
-scripts/     dev, build do servidor e sincronização da marca
+scripts/     sincronização da marca
 docs/        arquitetura e decisões
 ```
 
 Detalhes em [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) e [docs/DECISIONS.md](docs/DECISIONS.md).
-
-## Deploy
-
-`render.yaml` descreve um serviço web Node com PostgreSQL gerenciado no Render. Qualquer plataforma que rode Node 22 serve: `npm ci && npm run build` para construir e `npm start` para iniciar, com `APP_SECRET`, `DATABASE_URL` e `COOKIE_SECURE=true` definidos.

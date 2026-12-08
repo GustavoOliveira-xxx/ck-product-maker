@@ -2,18 +2,22 @@
 
 ## Visão geral
 
-O CK Product Maker é uma aplicação web única: um servidor Fastify serve a API em `/api` e, em produção, os arquivos estáticos do cliente React gerados pelo Vite. Todo o domínio (metodologia, descoberta, engenharia, validação e geração de documentos) vive em `src/shared` e é usado pelos dois lados, o que garante que o que o usuário vê na tela é exatamente o que será exportado.
+O CK Product Maker é um site estático publicado no GitHub Pages. Tudo roda no navegador: a interface React, o domínio da metodologia e um núcleo local que faz o papel que antes era de um servidor, guardando os dados no IndexedDB.
 
 ```
-navegador (React 19, Tailwind v4)
-   │  cookie httpOnly + cabeçalho x-ckpm
-   ▼
-Fastify 5 (src/server)
-   ├── rotas: auth, projects, assets, ai, library
-   ├── serviços: projetos, versões, atividade, arquivos, motor
-   ├── IA: Anthropic, OpenAI, Gemini, OpenRouter (opcional)
-   └── banco: SQLite (node:sqlite) ou PostgreSQL (pg)
+navegador
+├── client (React 19, Tailwind v4, HashRouter)
+│     └── lib/api.ts  ──chama──▶  core.handle(método, "/api/...", corpo)
+├── core (núcleo local)
+│     ├── router: as mesmas rotas /api/... de antes, sem rede
+│     ├── serviços: projetos, versões, atividade, arquivos, motor, backup
+│     ├── vault: AES-GCM com chave não exportável do navegador
+│     └── IA: Anthropic, OpenAI, Gemini, OpenRouter (opcional, chave própria)
+├── shared (domínio puro)
+└── IndexedDB "ck-product-maker"
 ```
+
+O cliente continua falando "HTTP" com caminhos `/api/...`, mas `lib/api.ts` entrega cada chamada ao roteador interno do núcleo em vez de usar `fetch`. Assim as telas não precisaram mudar e o contrato fica testável fora do navegador.
 
 ## Camadas
 
@@ -32,56 +36,60 @@ Fastify 5 (src/server)
 | `identity.ts` | Identidade visual, contraste e geração de paletas. |
 | `diff.ts`, `ids.ts`, `patterns.ts`, `templates.ts`, `search.ts` | Utilitários de domínio. |
 
-### `src/server`
+### `src/core`
 
-* `app.ts` monta o Fastify com cookies, multipart, limite de taxa, cabeçalhos de segurança, verificação CSRF e tratamento de erros padronizado (`{ error: { code, message, details } }`).
-* `config.ts` lê o ambiente e um `.env` local. Sem `APP_SECRET` em desenvolvimento, gera `data/.secret` com permissão 600.
-* `db/` abstrai SQLite e PostgreSQL com a mesma interface (`get`, `all`, `run`, `tx`) e aplica migrações versionadas em `schema_migrations`.
-* `crypto.ts` contém hash de senha (scrypt), tokens de sessão e o cofre AES-256-GCM das chaves de IA.
-* `services/engine.ts` decide entre motor local e IA (`auto`, `local`, `ai`) e sempre recorre ao motor local quando a IA falha ou não está configurada.
-* `ai/` implementa os provedores com uma interface única de chat, catálogo de modelos e teste de conexão, além dos agentes especializados por tarefa.
+* `db.ts` abre o IndexedDB e expõe tabelas simples (`get`, `all`, `where`, `put`, `delete`). `exclusive()` serializa gravações com a Web Locks API, inclusive entre abas.
+* `router.ts` casa método e caminho com parâmetros (`/api/projects/:id`) e repassa corpo e query.
+* `routes/` reúne projetos, biblioteca e configurações, arquivos, IA e dados (perfil, backup, importação, apagar tudo).
+* `services/projects.ts` grava o `spec`, cria versões imutáveis, aplica a revisão otimista e recusa alterações silenciosas em itens aprovados.
+* `services/assets.ts` valida o tipo real pelo conteúdo, recusa SVG com scripts e guarda metadados e bytes em tabelas separadas; a interface recebe URLs `blob:` criadas sob demanda.
+* `services/engine.ts` decide entre motor local e IA (`auto`, `local`, `ai`) e recorre ao motor local quando a IA falha ou não está configurada.
+* `vault.ts` cifra as chaves de IA com AES-GCM usando uma `CryptoKey` não exportável gravada no próprio IndexedDB.
+* `ai/` implementa os provedores com chamadas diretas do navegador. O SDK da Anthropic é carregado apenas quando usado.
 
 ### `src/client`
 
-* `lib/api.ts` encapsula `fetch` com o cabeçalho CSRF e erros tipados.
-* `lib/app-state.tsx` mantém usuário, configurações e marca.
-* `project/ProjectContext.tsx` carrega o projeto, faz salvamento automático com revisão otimista, trata conflitos (`409 revision_conflict`) e abre o pedido de justificativa quando um item aprovado seria alterado (`409 approval_reason_required`).
+* `lib/api.ts` abre o núcleo uma vez, converte erros em `ApiError` e transforma respostas de arquivo em downloads.
+* `lib/app-state.tsx` mantém o perfil local, as configurações e a marca.
+* `project/ProjectContext.tsx` faz salvamento automático com revisão otimista, trata conflitos (`revision_conflict`) e pede justificativa quando um item aprovado seria alterado (`approval_reason_required`).
 * `project/sections/` contém as 13 seções do espaço de trabalho.
-* `components/brand` concentra logo Totem, vinheta, emblema 3D (carregado sob demanda) e fundos; `components/ui` traz o kit de componentes.
+* `components/brand` concentra logo Totem, vinheta, emblema 3D (sob demanda) e fundos. Os arquivos públicos são referenciados com `import.meta.env.BASE_URL`, que é relativo (`./`).
 
-## Modelo de dados
+## Armazenamento
 
 | Tabela | Conteúdo |
 | --- | --- |
-| `users`, `sessions` | Contas, papéis (`admin`, `member`) e sessões com expiração. |
-| `projects` | Metadados e o `spec` JSON atual com número de revisão. |
-| `project_versions` | Versões imutáveis com resumo, motivo e autor. |
-| `activity` | Linha do tempo de eventos por projeto. |
-| `assets` | Imagens e vídeos enviados, guardados no banco (BLOB ou BYTEA) com tipo validado. |
-| `ai_providers`, `settings`, `ai_logs` | Provedores por usuário (chave cifrada), preferências e registro de uso. |
+| `projects` | Metadados, status, progresso, revisão e o `spec` atual. |
+| `versions` | Versões imutáveis com resumo, seções, motivo, autor e `spec` completo. Índice por projeto. |
+| `activity` | Linha do tempo de eventos. |
+| `assets`, `assetData` | Metadados dos arquivos e seus bytes, separados para listar sem carregar conteúdo. |
 | `identities` | Biblioteca de identidades visuais reutilizáveis. |
-
-Toda consulta de projeto, arquivo, provedor e identidade filtra pelo dono, então um usuário nunca enxerga dados de outro.
+| `providers`, `aiLogs` | Provedores de IA (chave cifrada) e registro de uso. |
+| `settings` | Preferências, perfil e marca. |
+| `meta` | Chave do cofre (`CryptoKey` não exportável). |
 
 ## Fluxos principais
 
 1. **Descoberta.** `discovery/start` cria a conversa; cada `discovery/answer` registra a resposta, extrai conhecimento e escolhe a próxima pergunta. `discovery/synthesize` consolida tudo no `spec`.
-2. **Edição.** O cliente envia o `spec` completo via `PUT /spec` com `baseRevision`. O servidor compara com a versão salva, recusa alterações silenciosas em itens aprovados e grava uma nova versão.
-3. **Geração.** `generate/:kind` e `documents/:key/revise` usam o motor escolhido. Propostas de IA voltam como sugestão com diff, nunca sobrescrevem conteúdo aprovado sem confirmação.
-4. **Entrega.** `documents` lista os arquivos gerados com sobrescritas manuais; `export?format=zip|json|md` produz o pacote final com referências visuais.
-5. **Histórico.** `versions`, `compare` e `versions/:v/restore` permitem comparar qualquer par de versões e restaurar com motivo obrigatório.
+2. **Edição.** O cliente envia o `spec` completo via `PUT /spec` com `baseRevision`. O núcleo compara com a versão salva, recusa alterações silenciosas em itens aprovados e grava uma nova versão.
+3. **Geração.** `generate/:kind` e `documents/:key/revise` usam o motor escolhido. Propostas de IA voltam como sugestão com diff e nunca sobrescrevem conteúdo aprovado sem confirmação.
+4. **Entrega.** `documents` lista os arquivos gerados com sobrescritas manuais; `export?format=zip|json|md` produz o pacote final, baixado direto pelo navegador.
+5. **Histórico.** `versions`, `compare` e `versions/:v/restore` comparam qualquer par de versões e restauram com motivo obrigatório.
+6. **Backup.** `data/export` gera um JSON com projetos, versões, atividade, identidades, preferências e arquivos em base64. `data/import` mescla por identificador. Chaves de IA ficam de fora.
 
 ## Segurança
 
-* Sessão em cookie `httpOnly`, `SameSite=Lax` e `Secure` em produção.
-* Toda escrita exige o cabeçalho `x-ckpm: 1`, o que bloqueia formulários de outros sites.
-* Limite de taxa global na API e limite reforçado em cadastro, login e troca de senha.
-* Uploads aceitam apenas imagens (e vídeo para a vinheta), com tipo conferido pelo conteúdo e tamanho limitado por `MAX_UPLOAD_MB`. SVG é servido com política de conteúdo restritiva.
+* Não há chaves no código, no build nem no repositório. Cada pessoa usa a própria chave, guardada cifrada só no seu navegador e enviada apenas ao provedor escolhido.
+* Uploads têm tipo conferido pelo conteúdo e tamanho limitado; SVG com scripts ou elementos ativos é recusado.
 * Markdown renderizado passa por DOMPurify.
-* Chaves de IA nunca chegam ao navegador; as respostas mostram apenas um prefixo mascarado, e os logs ocultam cookies, senhas e chaves.
+* Gravações concorrentes entre abas são serializadas e verificadas pela revisão.
+
+## Publicação
+
+`.github/workflows/pages.yml` instala dependências, verifica tipos, roda os testes, executa `vite build` e publica `dist` com `actions/deploy-pages`. O build usa `base: "./"` e `HashRouter`, então funciona em qualquer subcaminho e com links diretos.
 
 ## Testes
 
 * `tests/unit`: descoberta, engenharia, proteção, diff e auditoria de documentos.
-* `tests/integration`: API completa com banco temporário, incluindo autenticação, isolamento, versões, entrega, arquivos e IA simulada.
-* `tests/e2e/run.mjs`: sobe o servidor construído e percorre a aplicação no Chromium, inclusive em tela de celular.
+* `tests/integration`: o núcleo completo sobre `fake-indexeddb`, incluindo versões, entrega, arquivos, backup e IA simulada.
+* `tests/e2e/run.mjs`: serve `dist` num subcaminho como o do Pages e percorre a aplicação no Chromium.

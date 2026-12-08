@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Canvas, useFrame } from "@react-three/fiber";
 import * as THREE from "three";
+import { publicUrl } from "../../lib/api";
 
 interface EmblemData {
   v: string;
@@ -15,7 +16,7 @@ const SPREAD = [-0.62, -0.34, -0.12, 0.1, 0.16, 0.22, 0.02, 0.3, 0.56, 0.8, 0.8,
 let dataPromise: Promise<EmblemData> | null = null;
 
 function loadData() {
-  if (!dataPromise) dataPromise = fetch("/brand/ck-emblema.json").then((r) => {
+  if (!dataPromise) dataPromise = fetch(publicUrl("brand/ck-emblema.json")).then((r) => {
     if (!r.ok) throw new Error("emblema indisponível");
     return r.json();
   });
@@ -123,7 +124,7 @@ export default function Emblem3D({ className, interactive = true, reduced = fals
   useEffect(() => {
     loadData().then(setData).catch(() => setFailed(true));
   }, []);
-  if (failed) return <img src="/brand/ck-logo.svg" alt="CK" className={`${className ?? ""} float-soft object-contain p-[18%]`} />;
+  if (failed) return <img src={publicUrl("brand/ck-logo.svg")} alt="CK" className={`${className ?? ""} float-soft object-contain p-[18%]`} />;
   return (
     <div className={className} onPointerEnter={() => setHover(true)} onPointerLeave={() => setHover(false)} role="img" aria-label="Emblema CK em 3D. Passe o ponteiro para separar as camadas.">
       {data && (

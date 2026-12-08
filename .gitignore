@@ -1,10 +1,5 @@
 node_modules
 dist
-dist-server
-data
-.env
-.env.*
-!.env.example
 *.log
 test-results
 coverage

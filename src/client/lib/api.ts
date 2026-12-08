@@ -1,37 +1,36 @@
+import type { Core, FileResult } from "../../core";
+
 export class ApiError extends Error {
   constructor(public status: number, public code: string, message: string, public details: unknown = null) {
     super(message);
   }
 }
 
-async function request<T>(method: string, url: string, body?: unknown, init: RequestInit = {}): Promise<T> {
-  const headers: Record<string, string> = { "x-ckpm": "1" };
-  let payload: BodyInit | undefined;
-  if (body instanceof FormData) payload = body;
-  else if (body !== undefined) {
-    headers["content-type"] = "application/json";
-    payload = JSON.stringify(body);
+let corePromise: Promise<Core> | null = null;
+
+export function getCore(): Promise<Core> {
+  if (!corePromise) {
+    corePromise = import("../../core").then((m) => m.createCore()).catch((e) => {
+      corePromise = null;
+      throw new ApiError(0, "storage", `Não foi possível abrir o armazenamento local do navegador. Verifique se o navegador permite armazenamento (modo anônimo pode bloquear). ${e instanceof Error ? e.message : ""}`.trim());
+    });
   }
-  let res: Response;
+  return corePromise;
+}
+
+async function request<T>(method: string, url: string, body?: unknown): Promise<T> {
+  const core = await getCore();
   try {
-    res = await fetch(url, { method, headers, body: payload, credentials: "same-origin", ...init });
-  } catch {
-    throw new ApiError(0, "network", "Sem conexão com o servidor. Verifique sua rede e tente novamente.");
+    return (await core.handle(method, url, body === undefined ? undefined : structuredClone(body))) as T;
+  } catch (e) {
+    if (e instanceof ApiError) throw e;
+    const err = e as { status?: number; code?: string; message?: string; details?: unknown; issues?: Array<{ path: PropertyKey[]; message: string }> };
+    if (typeof err.status === "number" && err.code) throw new ApiError(err.status, err.code, err.message ?? "Erro.", err.details ?? null);
+    if (Array.isArray(err.issues)) throw new ApiError(400, "bad_request", "Dados inválidos.", err.issues.map((i) => ({ path: i.path.join("."), message: i.message })));
+    if ((e as Error)?.name === "QuotaExceededError") throw new ApiError(507, "quota", "O armazenamento do navegador está cheio. Exporte um backup e remova arquivos ou projetos antigos.");
+    console.error(e);
+    throw new ApiError(500, "internal", `Erro interno: ${(e as Error)?.message ?? String(e)}`);
   }
-  const text = await res.text();
-  let data: unknown = null;
-  if (text) {
-    try {
-      data = JSON.parse(text);
-    } catch {
-      data = text;
-    }
-  }
-  if (!res.ok) {
-    const err = (data as { error?: { code?: string; message?: string; details?: unknown } } | null)?.error;
-    throw new ApiError(res.status, err?.code ?? "error", err?.message ?? `Erro ${res.status}`, err?.details ?? null);
-  }
-  return data as T;
 }
 
 export const api = {
@@ -39,13 +38,8 @@ export const api = {
   post: <T>(url: string, body: unknown = {}) => request<T>("POST", url, body),
   put: <T>(url: string, body: unknown) => request<T>("PUT", url, body),
   patch: <T>(url: string, body: unknown) => request<T>("PATCH", url, body),
-  del: <T>(url: string) => request<T>("DELETE", url),
-  upload: <T>(fields: Record<string, string>, file: File) => {
-    const fd = new FormData();
-    for (const [k, v] of Object.entries(fields)) fd.append(k, v);
-    fd.append("file", file);
-    return request<T>("POST", "/api/assets", fd);
-  },
+  del: <T>(url: string, body?: unknown) => request<T>("DELETE", url, body),
+  upload: async <T>(fields: Record<string, string>, file: File) => request<T>("POST", "/api/assets", { fields, file: { name: file.name, bytes: new Uint8Array(await file.arrayBuffer()) } }),
 };
 
 export function errorMessage(e: unknown): string {
@@ -56,18 +50,8 @@ export function errorMessage(e: unknown): string {
   return e instanceof Error ? e.message : String(e);
 }
 
-export async function download(url: string) {
-  const res = await fetch(url, { credentials: "same-origin" });
-  if (!res.ok) {
-    let msg = `Erro ${res.status}`;
-    try {
-      msg = (await res.json()).error?.message ?? msg;
-    } catch {}
-    throw new ApiError(res.status, "download", msg);
-  }
-  const blob = await res.blob();
-  const cd = res.headers.get("content-disposition") ?? "";
-  const name = /filename="([^"]+)"/.exec(cd)?.[1] ?? "download";
+export function saveFile(name: string, type: string, data: Uint8Array | Blob) {
+  const blob = data instanceof Blob ? data : new Blob([data as BlobPart], { type });
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
   a.download = name;
@@ -78,3 +62,11 @@ export async function download(url: string) {
     a.remove();
   }, 1000);
 }
+
+export async function download(url: string) {
+  const r = await request<FileResult>("GET", url);
+  if (!r || r.kind !== "file") throw new ApiError(500, "download", "Resposta inesperada ao gerar o arquivo.");
+  saveFile(r.filename, r.type, r.data);
+}
+
+export const publicUrl = (path: string) => `${import.meta.env.BASE_URL}${path.replace(/^\//, "")}`;

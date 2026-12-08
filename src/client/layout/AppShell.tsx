@@ -1,9 +1,9 @@
 import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { AnimatePresence, motion } from "motion/react";
-import { LayoutDashboard, FolderKanban, PlusCircle, Palette, Bot, Settings, LogOut, Search, Menu, X, Sparkles, PlayCircle } from "lucide-react";
+import { LayoutDashboard, FolderKanban, PlusCircle, Palette, Bot, Settings, Search, Menu, X, Sparkles, PlayCircle, Settings2 } from "lucide-react";
 import { useApp } from "../lib/app-state";
-import { api } from "../lib/api";
+import { api, publicUrl } from "../lib/api";
 import { t } from "../lib/i18n";
 import { Background } from "../components/brand/Background";
 import { Wordmark } from "../components/brand/Logo";
@@ -88,7 +88,7 @@ function GlobalSearch({ open, onClose }: { open: boolean; onClose: () => void })
 }
 
 export function AppShell() {
-  const { user, logout, settings, reducedMotion } = useApp();
+  const { user, settings, reducedMotion } = useApp();
   const [mobile, setMobile] = useState(false);
   const [search, setSearch] = useState(false);
   const [replay, setReplay] = useState(0);
@@ -126,10 +126,10 @@ export function AppShell() {
           <div className="flex size-9 items-center justify-center rounded-xl bg-gradient-to-b from-gold to-gold-deep font-display text-sm font-bold text-ink">{user?.name.slice(0, 1).toUpperCase()}</div>
           <div className="min-w-0 flex-1">
             <div className="truncate text-sm font-medium">{user?.name}</div>
-            <div className="truncate text-[11px] text-fg-3">{user?.role === "admin" ? "Administrador" : "Membro"}</div>
+            <div className="truncate text-[11px] text-fg-3">Dados salvos neste navegador</div>
           </div>
-          <button onClick={() => logout().then(() => navigate("/entrar"))} className="rounded-lg p-1.5 text-fg-3 transition hover:bg-white/8 hover:text-fg" aria-label={t("nav.logout")} title={t("nav.logout")}>
-            <LogOut className="size-4" />
+          <button onClick={() => navigate("/configuracoes")} className="rounded-lg p-1.5 text-fg-3 transition hover:bg-white/8 hover:text-fg" aria-label="Perfil e backup" title="Perfil e backup">
+            <Settings2 className="size-4" />
           </button>
         </div>
       </div>
@@ -186,9 +186,9 @@ const Emblem3DLazy = lazy(() => import("../components/brand/Emblem3D"));
 
 export function Emblem({ className, interactive = true }: { className?: string; interactive?: boolean }) {
   const { settings, reducedMotion } = useApp();
-  if (!settings.ui.three) return <img src="/brand/ck-logo.svg" alt="CK" className={cx(className, !reducedMotion && "float-soft", "object-contain p-[16%]")} />;
+  if (!settings.ui.three) return <img src={publicUrl("brand/ck-logo.svg")} alt="CK" className={cx(className, !reducedMotion && "float-soft", "object-contain p-[16%]")} />;
   return (
-    <Suspense fallback={<img src="/brand/ck-logo.svg" alt="" className={cx(className, "object-contain p-[16%] opacity-60")} />}>
+    <Suspense fallback={<img src={publicUrl("brand/ck-logo.svg")} alt="" className={cx(className, "object-contain p-[16%] opacity-60")} />}>
       <Emblem3DLazy className={className} interactive={interactive} reduced={reducedMotion} />
     </Suspense>
   );

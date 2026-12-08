@@ -1,36 +1,40 @@
-import { spawn } from "node:child_process";
+import { createServer } from "node:http";
 import { createRequire } from "node:module";
-import { mkdtempSync, rmSync, existsSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join, dirname } from "node:path";
+import { existsSync, readFileSync, statSync } from "node:fs";
+import { join, dirname, extname, normalize } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const require = createRequire(import.meta.url);
 const { chromium } = require("playwright");
 const root = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
+const dist = join(root, "dist");
 const shots = process.env.E2E_SHOTS || "";
-const port = 18000 + Math.floor(Math.random() * 1000);
-const base = `http://127.0.0.1:${port}`;
-const dir = mkdtempSync(join(tmpdir(), "ckpm-e2e-"));
+const prefix = "/ck-product-maker/";
 
-if (!existsSync(join(root, "dist-server", "index.mjs"))) {
+if (!existsSync(join(dist, "index.html"))) {
   console.error("Execute npm run build antes do e2e.");
   process.exit(1);
 }
 
-const env = { ...process.env, NODE_ENV: "production", PORT: String(port), HOST: "127.0.0.1", SQLITE_PATH: join(dir, "e2e.db"), APP_SECRET: "e2e-secret-0123456789-abcdef", ANTHROPIC_API_KEY: "", OPENAI_API_KEY: "", GEMINI_API_KEY: "", OPENROUTER_API_KEY: "", DATABASE_URL: "" };
-const server = spawn(process.execPath, ["--disable-warning=ExperimentalWarning", join(root, "dist-server", "index.mjs")], { env, stdio: ["ignore", "ignore", "inherit"] });
-
-async function waitHealth() {
-  for (let i = 0; i < 60; i++) {
-    try {
-      const r = await fetch(`${base}/api/health`);
-      if (r.ok) return;
-    } catch {}
-    await new Promise((r) => setTimeout(r, 250));
+const types = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".svg": "image/svg+xml", ".png": "image/png", ".webp": "image/webp", ".woff2": "font/woff2", ".wasm": "application/wasm" };
+const server = createServer((req, res) => {
+  const url = new URL(req.url, "http://x");
+  if (!url.pathname.startsWith(prefix)) {
+    res.writeHead(404).end("not found");
+    return;
   }
-  throw new Error("servidor não respondeu");
-}
+  const rel = normalize(decodeURIComponent(url.pathname.slice(prefix.length)) || "index.html").replace(/^(\.\.[/\\])+/, "");
+  const file = join(dist, rel);
+  if (!file.startsWith(dist) || !existsSync(file) || statSync(file).isDirectory()) {
+    res.writeHead(404).end("not found");
+    return;
+  }
+  res.writeHead(200, { "content-type": types[extname(file)] ?? "application/octet-stream" });
+  res.end(readFileSync(file));
+});
+await new Promise((r) => server.listen(0, "127.0.0.1", r));
+const base = `http://127.0.0.1:${server.address().port}${prefix}`;
+const at = (path) => `${base}#${path}`;
 
 const steps = [];
 async function step(name, fn) {
@@ -51,7 +55,6 @@ function expect(cond, msg) {
 let browser;
 let failed = false;
 try {
-  await waitHealth();
   browser = await chromium.launch();
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   await ctx.addInitScript(() => sessionStorage.setItem("ckpm:vinheta:sessao", "1"));
@@ -59,6 +62,8 @@ try {
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
   page.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
+  page.on("response", (r) => { if (r.status() >= 400) errors.push(`HTTP ${r.status()} ${r.url()}`); });
+  page.on("request", (r) => { if (!r.url().startsWith(base) && !/^(blob|data):/.test(r.url()) && !/^https:\/\/fonts\.(googleapis|gstatic)\.com\//.test(r.url())) errors.push(`requisição externa: ${r.url()}`); });
   const shot = async (n) => { if (shots) await page.screenshot({ path: join(shots, `${n}.png`) }); };
   const confirmIfAsked = async () => {
     const c = page.getByRole("button", { name: "Continuar" });
@@ -66,18 +71,15 @@ try {
   };
   let projectUrl = "";
 
-  await step("cadastro do administrador", async () => {
-    await page.goto(base + "/");
-    await page.getByLabel("Nome").fill("Admin E2E");
-    await page.getByLabel("E-mail").fill("admin@example.com");
-    await page.getByLabel("Senha").fill("senha-forte-123");
-    await page.getByRole("button", { name: /Criar administrador/ }).click();
+  await step("abre direto no painel, sem login", async () => {
+    await page.goto(base);
     await page.getByRole("heading", { name: /Especifique antes de/ }).waitFor({ timeout: 15000 });
+    expect(!(await page.getByLabel("Senha").count()), "tela de login não deveria existir");
     await shot("01-dashboard");
   });
 
   await step("novo projeto pelo assistente", async () => {
-    await page.goto(base + "/novo");
+    await page.goto(at("/novo"));
     await page.getByPlaceholder(/Agenda Clínica/).fill("Escola Digital");
     await page.getByPlaceholder(/pequenas clínicas/).fill("Sistema web para escolas gerenciarem matrículas, notas e frequência. Cada escola terá seus próprios dados.");
     for (let i = 0; i < 3; i++) await page.getByRole("button", { name: /Avançar/ }).click();
@@ -160,17 +162,30 @@ try {
     await shot("08-history");
   });
 
+  await step("dados persistem após recarregar", async () => {
+    await page.goto(at("/projetos"));
+    await page.reload();
+    await page.getByText("Escola Digital").first().waitFor({ timeout: 10000 });
+  });
+
+  await step("backup completo exportado", async () => {
+    await page.goto(at("/configuracoes"));
+    await page.getByRole("button", { name: "Exportar backup" }).waitFor({ timeout: 10000 });
+    const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Exportar backup" }).click()]);
+    expect(/^ck-product-maker-backup-.*\.json$/.test(download.suggestedFilename()), `nome inesperado: ${download.suggestedFilename()}`);
+    const body = JSON.parse(readFileSync(await download.path(), "utf8"));
+    expect(body.format === "ck-product-maker/backup" && body.projects.length === 1, "backup sem o projeto");
+    await shot("09-backup");
+  });
+
   await step("layout móvel", async () => {
-    const m = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
-    await m.addCookies(await ctx.cookies());
-    await m.addInitScript(() => sessionStorage.setItem("ckpm:vinheta:sessao", "1"));
-    const mp = await m.newPage();
-    await mp.goto(`${projectUrl}/funcionalidades`);
-    await mp.getByText("Gerenciar matrículas").first().waitFor({ timeout: 10000 });
-    const overflow = await mp.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(`${projectUrl}/funcionalidades`);
+    await page.getByText("Gerenciar matrículas").first().waitFor({ timeout: 10000 });
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     expect(overflow <= 1, `rolagem horizontal de ${overflow}px no celular`);
-    if (shots) await mp.screenshot({ path: join(shots, "09-mobile.png") });
-    await m.close();
+    await shot("10-mobile");
+    await page.setViewportSize({ width: 1440, height: 900 });
   });
 
   await step("sem erros no console", async () => {
@@ -180,8 +195,7 @@ try {
   failed = true;
 } finally {
   await browser?.close();
-  server.kill();
-  rmSync(dir, { recursive: true, force: true });
+  server.close();
   console.log(steps.join("\n"));
   console.log(failed ? "\nE2E falhou." : `\nE2E concluído: ${steps.length} etapas.`);
   process.exit(failed ? 1 : 0);

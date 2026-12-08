@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Plus, Trash2, Pencil, Crown, Palette } from "lucide-react";
-import { api, errorMessage } from "../lib/api";
+import { api, errorMessage, publicUrl } from "../lib/api";
 import { useApp } from "../lib/app-state";
 import { fmtDate } from "../lib/i18n";
 import type { Identity } from "../lib/types";
@@ -58,7 +58,7 @@ export function IdentityLibrary() {
       <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
         {builtin.map((b) => (
           <Card key={b.id} spotlight className="flex flex-col gap-4">
-            <IdentityPreview identity={b.identity} logoUrl="/brand/ck-logo.svg" compact />
+            <IdentityPreview identity={b.identity} logoUrl={publicUrl("brand/ck-logo.svg")} compact />
             <div>
               <div className="flex items-center gap-2 font-semibold text-white"><Crown className="size-4 text-gold" /> {b.name}</div>
               <p className="mt-1 text-sm text-fg-2">{b.description}</p>

@@ -218,13 +218,13 @@ export function ProjectProvider({ initial, children }: { initial: ProjectRespons
           <Textarea value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Ex.: o cliente revisou a regra de cobrança na reunião de 12/03." autoFocus />
         </Field>
       </Modal>
-      <Modal open={conflict} onClose={() => setConflict(false)} title="Projeto alterado em outra sessão" footer={
+      <Modal open={conflict} onClose={() => setConflict(false)} title="Projeto alterado em outra aba" footer={
         <>
           <Button variant="ghost" onClick={() => setConflict(false)}>Fechar</Button>
           <Button variant="primary" icon={<RefreshCw className="size-4" />} onClick={() => reload().catch((e) => toast(errorMessage(e), "error"))}>Recarregar versão atual</Button>
         </>
       }>
-        <p className="text-sm text-fg-2">Outra aba ou sessão salvou uma versão mais nova deste projeto. Para não sobrescrever o trabalho de ninguém, recarregue a versão atual. Suas alterações locais não salvas serão descartadas; versões anteriores continuam disponíveis no Histórico.</p>
+        <p className="text-sm text-fg-2">Outra aba salvou uma versão mais nova deste projeto. Para não sobrescrever o trabalho de ninguém, recarregue a versão atual. Suas alterações locais não salvas serão descartadas; versões anteriores continuam disponíveis no Histórico.</p>
       </Modal>
     </Ctx.Provider>
   );

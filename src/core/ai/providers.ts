@@ -1,4 +1,13 @@
-import Anthropic from "@anthropic-ai/sdk";
+import type AnthropicType from "@anthropic-ai/sdk";
+
+type AnthropicModule = typeof import("@anthropic-ai/sdk");
+
+let sdk: Promise<AnthropicModule> | null = null;
+
+function loadSdk() {
+  if (!sdk) sdk = import("@anthropic-ai/sdk");
+  return sdk;
+}
 
 export type ProviderId = "anthropic" | "openai" | "gemini" | "openrouter";
 
@@ -59,7 +68,7 @@ async function postJson(url: string, headers: Record<string, string>, body: unkn
   } catch (e) {
     if (e instanceof ProviderError) throw e;
     if ((e as Error).name === "AbortError") throw new ProviderError("timeout", "O provedor não respondeu dentro do tempo limite.");
-    throw new ProviderError("network", `Falha de rede ao contatar o provedor: ${(e as Error).message}`);
+    throw new ProviderError("network", `Falha de rede ao contatar o provedor: ${(e as Error).message}. Verifique a conexão e se o provedor aceita chamadas diretas do navegador.`);
   } finally {
     clearTimeout(timer);
   }
@@ -76,17 +85,18 @@ async function getJson(url: string, headers: Record<string, string>, timeoutMs =
   } catch (e) {
     if (e instanceof ProviderError) throw e;
     if ((e as Error).name === "AbortError") throw new ProviderError("timeout", "O provedor não respondeu dentro do tempo limite.");
-    throw new ProviderError("network", `Falha de rede ao contatar o provedor: ${(e as Error).message}`);
+    throw new ProviderError("network", `Falha de rede ao contatar o provedor: ${(e as Error).message}. Verifique a conexão e se o provedor aceita chamadas diretas do navegador.`);
   } finally {
     clearTimeout(timer);
   }
 }
 
-function anthropicClient(cfg: ProviderConfig, timeoutMs: number) {
-  return new Anthropic({ apiKey: cfg.apiKey, baseURL: cfg.baseUrl || undefined, timeout: timeoutMs, maxRetries: 2 });
+async function anthropicClient(cfg: ProviderConfig, timeoutMs: number): Promise<{ client: AnthropicType; Anthropic: AnthropicModule["default"] }> {
+  const Anthropic = (await loadSdk()).default;
+  return { Anthropic, client: new Anthropic({ apiKey: cfg.apiKey, baseURL: cfg.baseUrl || undefined, timeout: timeoutMs, maxRetries: 2, dangerouslyAllowBrowser: true }) };
 }
 
-function mapAnthropicError(e: unknown): ProviderError {
+function mapAnthropicError(Anthropic: AnthropicModule["default"], e: unknown): ProviderError {
   if (e instanceof Anthropic.AuthenticationError || e instanceof Anthropic.PermissionDeniedError) return new ProviderError("auth", "Credencial recusada pela Anthropic. Verifique a chave de API.", e.status);
   if (e instanceof Anthropic.RateLimitError) return new ProviderError("rate_limit", "Limite de uso da Anthropic atingido. Tente novamente em instantes.", 429);
   if (e instanceof Anthropic.BadRequestError || e instanceof Anthropic.NotFoundError) return new ProviderError("bad_request", `Requisição recusada pela Anthropic: ${e.message}`, e.status);
@@ -97,7 +107,7 @@ function mapAnthropicError(e: unknown): ProviderError {
 }
 
 async function callAnthropic(cfg: ProviderConfig, req: ChatRequest): Promise<ChatResult> {
-  const client = anthropicClient(cfg, req.timeoutMs ?? 300000);
+  const { client, Anthropic } = await anthropicClient(cfg, req.timeoutMs ?? 300000);
   try {
     const stream = client.beta.messages.stream({
       model: cfg.model,
@@ -116,7 +126,7 @@ async function callAnthropic(cfg: ProviderConfig, req: ChatRequest): Promise<Cha
     return { text, model: msg.model };
   } catch (e) {
     if (e instanceof ProviderError) throw e;
-    throw mapAnthropicError(e);
+    throw mapAnthropicError(Anthropic, e);
   }
 }
 
@@ -166,13 +176,13 @@ export async function listModels(cfg: ProviderConfig): Promise<string[]> {
   if (!cfg.apiKey) throw new ProviderError("auth", "Nenhuma chave de API configurada para este provedor.");
   switch (cfg.provider) {
     case "anthropic": {
+      const { client, Anthropic } = await anthropicClient(cfg, 20000);
       try {
-        const client = anthropicClient(cfg, 20000);
         const out: string[] = [];
         for await (const m of client.models.list()) out.push(m.id);
         return out;
       } catch (e) {
-        throw mapAnthropicError(e);
+        throw mapAnthropicError(Anthropic, e);
       }
     }
     case "openai":

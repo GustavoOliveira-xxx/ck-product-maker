@@ -1,4 +1,3 @@
-import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { identitySchema, type ProjectSpec } from "../../shared/schema";
 import { templates } from "../../shared/templates";
@@ -8,8 +7,9 @@ import { ckIdentity, designTokens } from "../../shared/identity";
 import { deliveryTargets } from "../../shared/delivery";
 import { nowIso, uid } from "../../shared/ids";
 import { notFound } from "../errors";
-import { parseBody, requireUser } from "../context";
-import { getSetting, setSetting } from "../ai/service";
+import { parseBody, type AppContext } from "../context";
+import type { Router } from "../router";
+import { getSetting, setSetting } from "../services/settings";
 import { getProject, saveSpec } from "../services/projects";
 import { listAssets } from "../services/assets";
 
@@ -40,8 +40,20 @@ const brandSchema = z.object({
   vinhetaAssetId: z.string().max(60).nullable().default(null),
 });
 
-export async function libraryRoutes(app: FastifyInstance) {
-  const db = () => app.ctx.db;
+export interface IdentityRow {
+  id: string;
+  name: string;
+  description: string;
+  identity: unknown;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export const publicPath = (p: string) => `${import.meta.env?.BASE_URL ?? "/"}${p}`;
+
+export function libraryRoutes(app: Router, ctx: AppContext) {
+  const db = () => ctx.db;
+  const identities = () => ctx.db.table<IdentityRow>("identities");
 
   app.get("/api/meta", async () => ({
     framework: FRAMEWORK_NAME,
@@ -54,27 +66,24 @@ export async function libraryRoutes(app: FastifyInstance) {
   }));
 
   app.get("/api/settings", async (req) => {
-    const u = requireUser(req);
     return {
-      ui: uiSettingsSchema.parse(await getSetting(db(), u.id, "ui", {})),
-      vinheta: vinhetaSettingsSchema.parse(await getSetting(db(), u.id, "vinheta", {})),
-      export: exportSettingsSchema.parse(await getSetting(db(), u.id, "export", {})),
-      brand: brandSchema.parse(await getSetting(db(), u.id, "brand", {})),
-      limits: { maxUploadMb: Math.round(app.ctx.config.maxUploadBytes / 1024 / 1024) },
+      ui: uiSettingsSchema.parse(await getSetting(db(), "ui", {})),
+      vinheta: vinhetaSettingsSchema.parse(await getSetting(db(), "vinheta", {})),
+      export: exportSettingsSchema.parse(await getSetting(db(), "export", {})),
+      brand: brandSchema.parse(await getSetting(db(), "brand", {})),
+      limits: { maxUploadMb: Math.round(ctx.config.maxUploadBytes / 1024 / 1024) },
     };
   });
 
   app.put("/api/settings", async (req) => {
-    const u = requireUser(req);
     const body = parseBody(z.object({ ui: uiSettingsSchema.optional(), vinheta: vinhetaSettingsSchema.optional(), export: exportSettingsSchema.optional(), brand: brandSchema.optional() }), req.body);
-    for (const [k, v] of Object.entries(body)) if (v) await setSetting(db(), u.id, k, v);
+    for (const [k, v] of Object.entries(body)) if (v) await setSetting(db(), k, v);
     return { ok: true };
   });
 
   app.get("/api/brand", async (req) => {
-    const u = requireUser(req);
-    const brand = brandSchema.parse(await getSetting(db(), u.id, "brand", {}));
-    const assets = await listAssets(db(), u.id, { library: true });
+    const brand = brandSchema.parse(await getSetting(db(), "brand", {}));
+    const assets = await listAssets(db(), { library: true });
     const byId = new Map(assets.map((a) => [a.id, a]));
     const logos = Object.fromEntries(logoVariants.map((v) => {
       const custom = brand.logos[v] ? byId.get(brand.logos[v]!) : undefined;
@@ -82,7 +91,7 @@ export async function libraryRoutes(app: FastifyInstance) {
     }));
     const vinheta = brand.vinhetaAssetId ? byId.get(brand.vinhetaAssetId) : undefined;
     return {
-      official: { principal: "/brand/logo-ck-origem.webp", principalPng: "/brand/logo-ck-origem.png", symbol: "/brand/ck-logo.svg", vinheta: "/brand/ck-vinheta.js", emblem: "/brand/ck-emblema.js" },
+      official: { principal: publicPath("brand/logo-ck-origem.webp"), principalPng: publicPath("brand/logo-ck-origem.png"), symbol: publicPath("brand/ck-logo.svg"), vinheta: publicPath("brand/ck-vinheta.js"), emblem: publicPath("brand/ck-emblema.json") },
       logos,
       vinheta: vinheta ? { source: "custom", url: vinheta.url, mimeType: vinheta.mimeType, assetId: vinheta.id } : { source: "official" },
       identity: ckIdentity(),
@@ -91,53 +100,48 @@ export async function libraryRoutes(app: FastifyInstance) {
   });
 
   app.get("/api/identities", async (req) => {
-    const u = requireUser(req);
-    const rows = await db().all<{ id: string; name: string; description: string; identity: string; created_at: string; updated_at: string }>("SELECT * FROM identities WHERE owner_id = ? ORDER BY updated_at DESC", [u.id]);
-    return { identities: rows.map((r) => ({ id: r.id, name: r.name, description: r.description, identity: identitySchema.parse(JSON.parse(r.identity)), createdAt: r.created_at, updatedAt: r.updated_at })), builtin: [{ id: "ck", name: "CK Group (identidade base)", description: "Identidade oficial da CK Group: roxo profundo, dourado e tipografia Space Grotesk, Manrope e Russo One.", identity: ckIdentity() }] };
+    const rows = (await identities().all()).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+    return { identities: rows.map((r) => ({ id: r.id, name: r.name, description: r.description, identity: identitySchema.parse(r.identity), createdAt: r.createdAt, updatedAt: r.updatedAt })), builtin: [{ id: "ck", name: "CK Group (identidade base)", description: "Identidade oficial da CK Group: roxo profundo, dourado e tipografia Space Grotesk, Manrope e Russo One.", identity: ckIdentity() }] };
   });
 
   app.post("/api/identities", async (req) => {
-    const u = requireUser(req);
     const body = parseBody(z.object({ name: z.string().trim().min(2).max(120), description: z.string().max(1000).default(""), identity: z.unknown().optional(), projectId: z.string().max(60).optional() }), req.body);
     let identity = body.identity ? identitySchema.parse(body.identity) : null;
-    if (body.projectId) identity = (await getProject(db(), u.id, body.projectId)).spec.identity;
+    if (body.projectId) identity = (await getProject(db(), body.projectId)).spec.identity;
     if (!identity) identity = identitySchema.parse({});
     const id = uid("idn");
     const now = nowIso();
-    await db().run("INSERT INTO identities (id, owner_id, name, description, identity, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)", [id, u.id, body.name, body.description, JSON.stringify({ ...identity, libraryId: "", approved: false }), now, now]);
+    await identities().put({ id, name: body.name, description: body.description, identity: { ...identity, libraryId: "", approved: false }, createdAt: now, updatedAt: now });
     return { id };
   });
 
-  app.put<{ Params: { id: string } }>("/api/identities/:id", async (req) => {
-    const u = requireUser(req);
+  app.put("/api/identities/:id", async (req) => {
     const body = parseBody(z.object({ name: z.string().trim().min(2).max(120), description: z.string().max(1000).default(""), identity: z.unknown() }), req.body);
     const identity = identitySchema.parse(body.identity);
-    const r = await db().run("UPDATE identities SET name = ?, description = ?, identity = ?, updated_at = ? WHERE id = ? AND owner_id = ?", [body.name, body.description, JSON.stringify(identity), nowIso(), req.params.id, u.id]);
-    if (!r.changes) throw notFound("Identidade não encontrada.");
+    const cur = await identities().get(req.params.id);
+    if (!cur) throw notFound("Identidade não encontrada.");
+    await identities().put({ ...cur, name: body.name, description: body.description, identity, updatedAt: nowIso() });
     return { ok: true };
   });
 
-  app.delete<{ Params: { id: string } }>("/api/identities/:id", async (req) => {
-    const u = requireUser(req);
-    const r = await db().run("DELETE FROM identities WHERE id = ? AND owner_id = ?", [req.params.id, u.id]);
-    if (!r.changes) throw notFound("Identidade não encontrada.");
+  app.delete("/api/identities/:id", async (req) => {
+    if (!(await identities().delete(req.params.id))) throw notFound("Identidade não encontrada.");
     return { ok: true };
   });
 
-  app.post<{ Params: { id: string } }>("/api/projects/:id/identity/apply", async (req) => {
-    const u = requireUser(req);
+  app.post("/api/projects/:id/identity/apply", async (req) => {
     const body = parseBody(z.object({ identityId: z.string().min(1).max(60), baseRevision: z.number().int().min(1), reason: z.string().max(1000).optional(), keepCharacters: z.boolean().default(true) }), req.body);
-    const project = await getProject(db(), u.id, req.params.id);
+    const project = await getProject(db(), req.params.id);
     let identity;
     if (body.identityId === "ck") identity = ckIdentity();
     else {
-      const row = await db().get<{ identity: string }>("SELECT identity FROM identities WHERE id = ? AND owner_id = ?", [body.identityId, u.id]);
+      const row = await identities().get(body.identityId);
       if (!row) throw notFound("Identidade não encontrada.");
-      identity = identitySchema.parse(JSON.parse(row.identity));
+      identity = identitySchema.parse(row.identity);
     }
     const spec: ProjectSpec = JSON.parse(JSON.stringify(project.spec));
     const cur = spec.identity;
     spec.identity = { ...identity, mode: body.identityId === "ck" ? "ck" : identity.mode, libraryId: body.identityId, approved: false, characters: body.keepCharacters ? [...cur.characters, ...identity.characters.filter((c) => !cur.characters.some((x) => x.id === c.id))] : identity.characters, logoAssetIds: identity.logoAssetIds.length ? identity.logoAssetIds : cur.logoAssetIds, referenceAssetIds: [...new Set([...cur.referenceAssetIds, ...identity.referenceAssetIds])] };
-    return { project: await saveSpec(db(), { id: u.id, name: u.name }, project.id, { spec, baseRevision: body.baseRevision, summary: "Identidade aplicada da biblioteca", reason: body.reason }) };
+    return { project: await saveSpec(db(), ctx.user().name, project.id, { spec, baseRevision: body.baseRevision, summary: "Identidade aplicada da biblioteca", reason: body.reason }) };
   });
 }

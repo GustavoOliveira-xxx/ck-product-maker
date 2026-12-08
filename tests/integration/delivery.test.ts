@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, it } from "vitest";
-import type { FastifyInstance } from "fastify";
+import type { Core } from "../../src/core";
 import { unzipSync, strFromU8 } from "fflate";
-import { makeApp, registered, PNG, type Client } from "./helpers";
+import { makeApp, Client, PNG } from "./helpers";
 
-let app: FastifyInstance;
+let app: Core;
 afterEach(async () => { await app?.close(); });
 
 async function specified(c: Client) {
@@ -16,7 +16,7 @@ async function specified(c: Client) {
 describe("documentos e exportação", () => {
   it("lista documentos, prompts e auditoria", async () => {
     app = await makeApp();
-    const c = await registered(app);
+    const c = new Client(app);
     const p = await specified(c);
     const r = await c.get(`/api/projects/${p.id}/documents`);
     expect(r.json.documents.length).toBeGreaterThanOrEqual(19);
@@ -28,7 +28,7 @@ describe("documentos e exportação", () => {
 
   it("edição manual de documento, validação de JSON e retorno ao gerado", async () => {
     app = await makeApp();
-    const c = await registered(app);
+    const c = new Client(app);
     let p = await specified(c);
     const bad = await c.put(`/api/projects/${p.id}/documents/design-tokens`, { content: "{ não é json", baseRevision: p.revision });
     expect(bad.status).toBe(400);
@@ -45,7 +45,7 @@ describe("documentos e exportação", () => {
 
   it("revisão por IA sem provedor configurado é recusada com mensagem clara", async () => {
     app = await makeApp();
-    const c = await registered(app);
+    const c = new Client(app);
     const p = await specified(c);
     const r = await c.post(`/api/projects/${p.id}/documents/vision/revise`, { instruction: "Deixe mais objetivo" });
     expect(r.status).toBe(400);
@@ -54,17 +54,17 @@ describe("documentos e exportação", () => {
 
   it("exporta ZIP com a estrutura exigida, referências e prompts", async () => {
     app = await makeApp();
-    const c = await registered(app);
+    const c = new Client(app);
     const p = await specified(c);
-    const up = await c.upload({ kind: "logo", projectId: p.id, label: "Logo" }, { name: "logo.png", type: "image/png", content: PNG });
+    const up = await c.upload({ kind: "logo", projectId: p.id, label: "Logo" }, { name: "logo.png", content: PNG });
     expect(up.status).toBe(200);
     const spec = structuredClone(p.spec);
     spec.identity.logoAssetIds = [up.json.asset.id];
     expect((await c.put(`/api/projects/${p.id}/spec`, { spec, baseRevision: p.revision, summary: "Logo" })).status).toBe(200);
-    const res = await app.inject({ method: "GET", url: `/api/projects/${p.id}/export?format=zip&targets=claude-code,codex,generic,design-ai,image-ai&references=1`, headers: { cookie: c.cookie } });
-    expect(res.statusCode).toBe(200);
-    expect(res.headers["content-type"]).toMatch(/zip/);
-    const files = Object.keys(unzipSync(new Uint8Array(res.rawPayload)));
+    const res = await c.file(`/api/projects/${p.id}/export?format=zip&targets=claude-code,codex,generic,design-ai,image-ai&references=1`);
+    expect(res.type).toMatch(/zip/);
+    expect(res.filename).toMatch(/\.zip$/);
+    const files = Object.keys(unzipSync(res.data));
     const root = files[0].split("/")[0];
     const rel = files.map((f) => f.slice(root.length + 1));
     for (const f of ["README.md", "project/01-project-vision.md", "project/09-development-roadmap.md", "project/10-validation-report.md", "identity/VISUAL_IDENTITY_BRIEF.md", "identity/VISUAL_DESIGN_AI_PROMPT.md", "identity/design-tokens.json", "ai-agents/CLAUDE.md", "ai-agents/AGENTS.md", "ai-agents/IMPLEMENTATION_GUIDE.md", "ai-agents/TASKS.md", "ai-agents/prompts/claude-code.md", "ai-agents/prompts/codex.md"]) expect(rel).toContain(f);
@@ -73,13 +73,13 @@ describe("documentos e exportação", () => {
 
   it("exporta JSON e Markdown", async () => {
     app = await makeApp();
-    const c = await registered(app);
+    const c = new Client(app);
     const p = await specified(c);
-    const json = await app.inject({ method: "GET", url: `/api/projects/${p.id}/export?format=json`, headers: { cookie: c.cookie } });
-    expect(JSON.parse(json.body)).toMatchObject({ format: "ck-product-maker/spec", project: { name: "Loja Fácil" } });
-    const md = await app.inject({ method: "GET", url: `/api/projects/${p.id}/export?format=md`, headers: { cookie: c.cookie } });
-    expect(md.body).toMatch(/project\/02-requirements\.md/);
-    const zipped = unzipSync(new Uint8Array((await app.inject({ method: "GET", url: `/api/projects/${p.id}/export?format=zip`, headers: { cookie: c.cookie } })).rawPayload));
+    const json = await c.file(`/api/projects/${p.id}/export?format=json`);
+    expect(JSON.parse(strFromU8(json.data))).toMatchObject({ format: "ck-product-maker/spec", project: { name: "Loja Fácil" } });
+    const md = await c.file(`/api/projects/${p.id}/export?format=md`);
+    expect(strFromU8(md.data)).toMatch(/project\/02-requirements\.md/);
+    const zipped = unzipSync((await c.file(`/api/projects/${p.id}/export?format=zip`)).data);
     const claude = Object.entries(zipped).find(([k]) => k.endsWith("ai-agents/CLAUDE.md"))!;
     expect(strFromU8(claude[1])).toMatch(/Loja Fácil/);
   });

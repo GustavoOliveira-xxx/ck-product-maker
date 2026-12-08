@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { User as UserIcon, Sparkles, Palette, Crown, Package, Users, Plus, Trash2, Star, PlugZap, CheckCircle2, XCircle, Upload, PlayCircle, RotateCcw, KeyRound } from "lucide-react";
-import { api, errorMessage } from "../lib/api";
+import { User as UserIcon, Sparkles, Palette, Crown, Package, Plus, Trash2, Star, PlugZap, CheckCircle2, XCircle, Upload, PlayCircle, RotateCcw, HardDrive, Download } from "lucide-react";
+import { api, download, errorMessage, publicUrl } from "../lib/api";
 import { useApp } from "../lib/app-state";
 import { fmtDateTime, timeAgo } from "../lib/i18n";
 import type { LogoVariant, Settings as SettingsT } from "../lib/types";
@@ -10,7 +10,7 @@ import { Badge, Button, Card, EmptyState, Field, Input, Modal, SectionHeader, Se
 import { playOfficialVinheta } from "../components/brand/Vinheta";
 import { Page } from "../layout/AppShell";
 
-type Tab = "profile" | "ai" | "appearance" | "brand" | "export" | "users";
+type Tab = "profile" | "ai" | "appearance" | "brand" | "export";
 
 interface ProviderView {
   id: string;
@@ -31,47 +31,111 @@ interface Catalog {
   providers: Array<{ id: string; label: string; defaultModel: string; suggestedModels: string[]; keyHint: string; docs: string }>;
 }
 
+function bytes(n: number | null) {
+  if (n === null) return "indisponível";
+  if (n === 0) return "0 KB";
+  if (n < 1024 * 1024) return `${Math.max(1, Math.round(n / 1024))} KB`;
+  if (n < 1024 * 1024 * 1024) return `${(n / 1024 / 1024).toFixed(1)} MB`;
+  return `${(n / 1024 / 1024 / 1024).toFixed(1)} GB`;
+}
+
+interface DataSummary {
+  projects: number;
+  versions: number;
+  identities: number;
+  assets: number;
+  assetBytes: number;
+  usage: number | null;
+  quota: number | null;
+  persisted: boolean;
+}
+
 function ProfileTab() {
   const { user, setUser, toast } = useApp();
   const [name, setName] = useState(user?.name ?? "");
-  const [pw, setPw] = useState({ current: "", next: "" });
   const [busy, setBusy] = useState("");
+  const [summary, setSummary] = useState<DataSummary | null>(null);
+  const [erase, setErase] = useState<string | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const loadSummary = useCallback(() => api.get<DataSummary>("/api/data/summary").then(setSummary).catch(() => {}), []);
+  useEffect(() => {
+    loadSummary();
+  }, [loadSummary]);
+
+  const run = async (key: string, fn: () => Promise<void>) => {
+    setBusy(key);
+    try {
+      await fn();
+    } catch (e) {
+      toast(errorMessage(e), "error");
+    } finally {
+      setBusy("");
+    }
+  };
+
   return (
     <div className="grid gap-6 lg:grid-cols-2">
       <Card className="space-y-4">
         <h2 className="text-lg font-semibold">Perfil</h2>
-        <Field label="Nome"><Input value={name} onChange={(e) => setName(e.target.value)} /></Field>
-        <Field label="E-mail"><Input value={user?.email ?? ""} disabled /></Field>
-        <Button variant="primary" loading={busy === "profile"} disabled={name.trim().length < 2 || name === user?.name} onClick={async () => {
-          setBusy("profile");
-          try {
-            const r = await api.put<{ user: typeof user }>("/api/auth/profile", { name: name.trim() });
-            setUser(r.user);
-            toast("Perfil atualizado.");
-          } catch (e) {
-            toast(errorMessage(e), "error");
-          } finally {
-            setBusy("");
-          }
-        }}>Salvar perfil</Button>
+        <p className="text-sm text-fg-2">O nome aparece como autor das versões no histórico dos projetos.</p>
+        <Field label="Nome"><Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Seu nome" /></Field>
+        <Button variant="primary" loading={busy === "profile"} disabled={name.trim().length < 2 || name === user?.name} onClick={() => run("profile", async () => {
+          const r = await api.put<{ user: typeof user }>("/api/auth/profile", { name: name.trim() });
+          setUser(r.user);
+          toast("Perfil atualizado.");
+        })}>Salvar perfil</Button>
       </Card>
       <Card className="space-y-4">
-        <h2 className="flex items-center gap-2 text-lg font-semibold"><KeyRound className="size-4 text-gold" /> Alterar senha</h2>
-        <Field label="Senha atual"><Input type="password" autoComplete="current-password" value={pw.current} onChange={(e) => setPw({ ...pw, current: e.target.value })} /></Field>
-        <Field label="Nova senha" hint="Mínimo de 8 caracteres. Outras sessões serão encerradas."><Input type="password" autoComplete="new-password" value={pw.next} onChange={(e) => setPw({ ...pw, next: e.target.value })} /></Field>
-        <Button variant="primary" loading={busy === "pw"} disabled={!pw.current || pw.next.length < 8} onClick={async () => {
-          setBusy("pw");
-          try {
-            await api.post("/api/auth/password", pw);
-            setPw({ current: "", next: "" });
-            toast("Senha alterada.");
-          } catch (e) {
-            toast(errorMessage(e), "error");
-          } finally {
-            setBusy("");
-          }
-        }}>Alterar senha</Button>
+        <h2 className="flex items-center gap-2 text-lg font-semibold"><HardDrive className="size-4 text-gold" /> Dados e backup</h2>
+        <p className="text-sm text-fg-2">Tudo fica salvo apenas neste navegador, neste dispositivo. Limpar os dados do site apaga os projetos. Exporte um backup com frequência para guardar ou levar para outro computador.</p>
+        {summary && (
+          <dl className="grid grid-cols-2 gap-3 text-sm">
+            <div className="rounded-2xl bg-white/4 p-3 hairline"><dt className="text-xs text-fg-3">Projetos</dt><dd className="font-display text-lg">{summary.projects}</dd></div>
+            <div className="rounded-2xl bg-white/4 p-3 hairline"><dt className="text-xs text-fg-3">Versões</dt><dd className="font-display text-lg">{summary.versions}</dd></div>
+            <div className="rounded-2xl bg-white/4 p-3 hairline"><dt className="text-xs text-fg-3">Arquivos</dt><dd className="font-display text-lg">{summary.assets} <span className="text-xs text-fg-3">({bytes(summary.assetBytes)})</span></dd></div>
+            <div className="rounded-2xl bg-white/4 p-3 hairline"><dt className="text-xs text-fg-3">Espaço usado</dt><dd className="font-display text-lg">{bytes(summary.usage)}</dd>{summary.quota ? <dd className="text-[11px] text-fg-3">de {bytes(summary.quota)} disponíveis</dd> : null}</div>
+          </dl>
+        )}
+        <div className="flex items-center gap-2 text-xs">
+          {summary?.persisted ? <Badge tone="ok">Armazenamento persistente ativo</Badge> : <Button size="sm" variant="subtle" onClick={() => run("persist", async () => {
+            const r = await api.post<{ persisted: boolean }>("/api/data/persist");
+            toast(r.persisted ? "O navegador vai preservar os dados do Product Maker." : "O navegador não concedeu armazenamento persistente. Mantenha backups em dia.", r.persisted ? "success" : "warning");
+            loadSummary();
+          })}>Pedir armazenamento persistente</Button>}
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="gold" icon={<Download className="size-4" />} loading={busy === "export"} onClick={() => run("export", async () => {
+            await download("/api/data/export");
+            toast("Backup exportado.");
+          })}>Exportar backup</Button>
+          <Button variant="subtle" icon={<Upload className="size-4" />} loading={busy === "import"} onClick={() => fileRef.current?.click()}>Importar backup</Button>
+          <input ref={fileRef} type="file" accept="application/json,.json" className="hidden" onChange={(e) => {
+            const f = e.target.files?.[0];
+            e.target.value = "";
+            if (!f) return;
+            run("import", async () => {
+              const r = await api.post<{ projects: number; assets: number; identities: number }>("/api/data/import", await f.text());
+              toast(`Backup importado: ${r.projects} projeto(s), ${r.identities} identidade(s) e ${r.assets} arquivo(s).`);
+              const me = await api.get<{ user: typeof user }>("/api/auth/me");
+              setUser(me.user);
+              loadSummary();
+            });
+          }} />
+          <Button variant="danger" icon={<Trash2 className="size-4" />} onClick={() => setErase("")}>Apagar dados locais</Button>
+        </div>
+        <p className="text-xs text-fg-3">Importar mescla o backup com o que já existe: itens com o mesmo identificador são substituídos pela versão do arquivo. Chaves de IA nunca entram no backup.</p>
       </Card>
+      <Modal open={erase !== null} onClose={() => setErase(null)} title="Apagar todos os dados locais" footer={<><Button variant="ghost" onClick={() => setErase(null)}>Cancelar</Button><Button variant="danger" disabled={erase !== "APAGAR"} loading={busy === "erase"} onClick={() => run("erase", async () => {
+        await api.del("/api/data", { confirm: "APAGAR" });
+        setErase(null);
+        window.location.reload();
+      })}>Apagar tudo</Button></>}>
+        <div className="space-y-3 text-sm">
+          <p>Isto remove deste navegador todos os projetos, versões, identidades, arquivos, provedores de IA e preferências. Não há como desfazer.</p>
+          <p className="text-fg-2">Exporte um backup antes, se quiser guardar alguma coisa.</p>
+          <Field label="Digite APAGAR para confirmar"><Input value={erase ?? ""} onChange={(e) => setErase(e.target.value)} /></Field>
+        </div>
+      </Modal>
     </div>
   );
 }
@@ -130,7 +194,7 @@ function AiTab() {
         <div className="mb-2 flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-lg font-semibold">Provedores de IA</h2>
-            <p className="text-sm text-fg-2">As chaves ficam criptografadas no servidor (AES-256-GCM) e nunca são enviadas ao navegador. O Product Maker funciona por completo sem IA, usando o motor local.</p>
+            <p className="text-sm text-fg-2">Use a sua própria chave. Ela fica criptografada apenas neste navegador e é enviada somente ao provedor escolhido, nunca a outro servidor, ao código ou ao repositório. O Product Maker funciona por completo sem IA, usando o motor local.</p>
           </div>
           <Button variant="gold" icon={<Plus className="size-4" />} onClick={() => { setModels([]); setForm({ provider: "anthropic", label: "", model: cat("anthropic")?.defaultModel ?? "", apiKey: "", baseUrl: "", isDefault: data.providers.length === 0 }); }}>Adicionar provedor</Button>
         </div>
@@ -320,7 +384,7 @@ function BrandTab() {
     toast("Restaurado para o arquivo oficial.");
   };
   const setV = (patch: Partial<SettingsT["vinheta"]>) => saveSettings({ vinheta: { ...v, ...patch } }).catch((e) => toast(errorMessage(e), "error"));
-  const official: Partial<Record<LogoVariant, string>> = { principal: "/brand/logo-ck-origem.webp", symbol: "/brand/ck-logo.svg", transparent: "/brand/logo-ck-origem.webp", dark: "/brand/ck-logo.svg" };
+  const official: Partial<Record<LogoVariant, string>> = { principal: publicUrl("brand/logo-ck-origem.webp"), symbol: publicUrl("brand/ck-logo.svg"), transparent: publicUrl("brand/logo-ck-origem.webp"), dark: publicUrl("brand/ck-logo.svg") };
 
   return (
     <div className="space-y-6">
@@ -400,61 +464,13 @@ function ExportTab() {
   );
 }
 
-function UsersTab() {
-  const { toast, user } = useApp();
-  const [users, setUsers] = useState<Array<{ id: string; name: string; email: string; role: string; createdAt: string; lastLoginAt: string | null }> | null>(null);
-  const [form, setForm] = useState({ name: "", email: "", password: "", role: "member" });
-  const load = useCallback(() => api.get<{ users: NonNullable<typeof users> }>("/api/users").then((r) => setUsers(r.users)).catch((e) => toast(errorMessage(e), "error")), [toast]);
-  useEffect(() => {
-    load();
-  }, [load]);
-  return (
-    <div className="grid gap-6 lg:grid-cols-[1.3fr_1fr]">
-      <Card>
-        <h2 className="mb-3 text-lg font-semibold">Usuários</h2>
-        {!users ? <Spinner /> : (
-          <ul className="divide-y divide-white/6">
-            {users.map((u) => (
-              <li key={u.id} className="flex items-center gap-3 py-3">
-                <div className="min-w-0 flex-1">
-                  <div className="truncate font-medium text-white">{u.name} {u.role === "admin" && <Badge tone="gold">Admin</Badge>}</div>
-                  <div className="truncate text-xs text-fg-3">{u.email} · último acesso {u.lastLoginAt ? timeAgo(u.lastLoginAt) : "nunca"}</div>
-                </div>
-                {u.id !== user?.id && <Button size="sm" variant="danger" icon={<Trash2 className="size-3.5" />} aria-label="Remover usuário" onClick={async () => { if (!confirm(`Remover ${u.email} e todos os projetos dessa conta?`)) return; await api.del(`/api/users/${u.id}`).catch((e) => toast(errorMessage(e), "error")); load(); }} />}
-              </li>
-            ))}
-          </ul>
-        )}
-      </Card>
-      <Card className="space-y-3">
-        <h2 className="text-lg font-semibold">Criar usuário</h2>
-        <Field label="Nome"><Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></Field>
-        <Field label="E-mail"><Input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} /></Field>
-        <Field label="Senha inicial"><Input type="password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} /></Field>
-        <Field label="Perfil"><Select value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value })} options={[{ value: "member", label: "Membro" }, { value: "admin", label: "Administrador" }]} /></Field>
-        <Button variant="primary" disabled={form.name.length < 2 || !form.email || form.password.length < 8} onClick={async () => {
-          try {
-            await api.post("/api/users", form);
-            toast("Usuário criado.");
-            setForm({ name: "", email: "", password: "", role: "member" });
-            load();
-          } catch (e) {
-            toast(errorMessage(e), "error");
-          }
-        }}>Criar usuário</Button>
-        <p className="text-xs text-fg-3">Cada usuário vê apenas os próprios projetos, arquivos e provedores de IA.</p>
-      </Card>
-    </div>
-  );
-}
-
 export function SettingsPage() {
   const { user } = useApp();
   const [tab, setTab] = useState<Tab>("profile");
-  const tabs: Array<[Tab, string, typeof UserIcon]> = [["profile", "Perfil", UserIcon], ["ai", "Inteligência artificial", Sparkles], ["appearance", "Aparência", Palette], ["brand", "Marca e vinheta", Crown], ["export", "Exportação", Package], ...(user?.role === "admin" ? [["users", "Usuários", Users] as [Tab, string, typeof UserIcon]] : [])];
+  const tabs: Array<[Tab, string, typeof UserIcon]> = [["profile", "Perfil e dados", UserIcon], ["ai", "Inteligência artificial", Sparkles], ["appearance", "Aparência", Palette], ["brand", "Marca e vinheta", Crown], ["export", "Exportação", Package]];
   return (
     <Page wide>
-      <SectionHeader eyebrow="Configurações" title="Configurações globais" description="Perfil, provedores de IA, aparência, materiais da marca CK e padrões de exportação." />
+      <SectionHeader eyebrow="Configurações" title="Configurações globais" description="Perfil, backup dos dados, provedores de IA, aparência, materiais da marca CK e padrões de exportação." />
       <div className="grid gap-6 lg:grid-cols-[220px_1fr]">
         <nav className="flex gap-1 overflow-x-auto lg:flex-col" aria-label="Seções de configuração">
           {tabs.map(([id, label, I]) => (
@@ -469,7 +485,6 @@ export function SettingsPage() {
           {tab === "appearance" && <AppearanceTab />}
           {tab === "brand" && <BrandTab />}
           {tab === "export" && <ExportTab />}
-          {tab === "users" && <UsersTab />}
         </div>
       </div>
     </Page>

@@ -1,32 +1,23 @@
-import type { FastifyInstance } from "fastify";
-import { buildApp } from "../../src/server/app";
-import { loadConfig } from "../../src/server/config";
-import { openDb } from "../../src/server/db/driver";
+import { createCore, HttpError, isFile, type Core, type FileResult } from "../../src/core";
 
-export async function makeApp(overrides: Record<string, unknown> = {}) {
-  const db = await openDb({ databaseUrl: process.env.TEST_DATABASE_URL || "", sqlitePath: ":memory:" });
-  if (db.dialect === "postgres") {
-    await db.exec("DROP SCHEMA public CASCADE; CREATE SCHEMA public;");
-  }
-  const config = loadConfig({ appSecret: "test-secret-0123456789", sqlitePath: ":memory:", cookieSecure: false, envKeys: { anthropic: "", openai: "", gemini: "", openrouter: "" }, ...overrides });
-  return buildApp(config, { db, logger: false });
+let seq = 0;
+
+export async function makeApp(): Promise<Core> {
+  return createCore({ dbName: `ckpm-test-${process.pid}-${Date.now()}-${++seq}`, maxUploadMb: 10 });
 }
 
 export class Client {
-  cookie = "";
-  constructor(public app: FastifyInstance) {}
-  async req(method: string, url: string, body?: unknown, headers: Record<string, string> = {}) {
-    const res = await this.app.inject({ method: method as never, url, payload: body === undefined ? undefined : (body as never), headers: { "x-ckpm": "1", ...(this.cookie ? { cookie: this.cookie } : {}), ...headers } });
-    const set = res.headers["set-cookie"];
-    if (set) {
-      const first = (Array.isArray(set) ? set : [set]).find((c) => c.startsWith("ckpm_session="));
-      if (first) this.cookie = first.split(";")[0];
-    }
-    let json: any = null;
+  constructor(public app: Core) {}
+  async req(method: string, url: string, body?: unknown) {
     try {
-      json = res.json();
-    } catch {}
-    return { status: res.statusCode, json, raw: res };
+      const out = await this.app.handle(method, url, body === undefined ? undefined : structuredClone(body));
+      return { status: 200, json: isFile(out) ? null : (out as any), file: isFile(out) ? (out as FileResult) : null };
+    } catch (e) {
+      if (e instanceof HttpError) return { status: e.status, json: { error: { code: e.code, message: e.message, details: e.details ?? null } } as any, file: null };
+      const z = e as { issues?: unknown[] };
+      if (Array.isArray(z.issues)) return { status: 400, json: { error: { code: "bad_request", message: "Dados inválidos.", details: z.issues } } as any, file: null };
+      throw e;
+    }
   }
   get(url: string) {
     return this.req("GET", url);
@@ -40,24 +31,22 @@ export class Client {
   patch(url: string, body: unknown) {
     return this.req("PATCH", url, body);
   }
-  del(url: string) {
-    return this.req("DELETE", url);
+  del(url: string, body?: unknown) {
+    return this.req("DELETE", url, body);
   }
-  async upload(fields: Record<string, string>, file: { name: string; type: string; content: Buffer }) {
-    const boundary = "----ckpm" + Math.random().toString(16).slice(2);
-    const parts: Buffer[] = [];
-    for (const [k, v] of Object.entries(fields)) parts.push(Buffer.from(`--${boundary}\r\nContent-Disposition: form-data; name="${k}"\r\n\r\n${v}\r\n`));
-    parts.push(Buffer.from(`--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="${file.name}"\r\nContent-Type: ${file.type}\r\n\r\n`));
-    parts.push(file.content, Buffer.from(`\r\n--${boundary}--\r\n`));
-    return this.req("POST", "/api/assets", Buffer.concat(parts), { "content-type": `multipart/form-data; boundary=${boundary}` });
+  async file(url: string): Promise<FileResult> {
+    const r = await this.req("GET", url);
+    if (!r.file) throw new Error(`esperava arquivo em ${url}: ${JSON.stringify(r.json)}`);
+    return r.file;
+  }
+  upload(fields: Record<string, string>, file: { name: string; content: Uint8Array }) {
+    return this.req("POST", "/api/assets", { fields, file: { name: file.name, bytes: file.content } });
   }
 }
 
-export async function registered(app: FastifyInstance, email = "ana@example.com") {
-  const c = new Client(app);
-  const r = await c.post("/api/auth/register", { name: "Ana Teste", email, password: "senha-forte-123" });
-  if (r.status !== 200) throw new Error(`register failed ${r.status} ${JSON.stringify(r.json)}`);
-  return c;
+export async function client() {
+  const app = await makeApp();
+  return { app, c: new Client(app) };
 }
 
-export const PNG = Buffer.from("89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d4944415478da63f8cfc0f01f0005000201a7e3d4f60000000049454e44ae426082", "hex");
+export const PNG = Uint8Array.from(Buffer.from("89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d4944415478da63f8cfc0f01f0005000201a7e3d4f60000000049454e44ae426082", "hex"));

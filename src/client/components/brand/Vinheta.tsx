@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { useApp } from "../../lib/app-state";
 import type { VinhetaSettings } from "../../lib/types";
+import { publicUrl } from "../../lib/api";
 
 declare global {
   interface Window {
@@ -42,7 +43,7 @@ function loadOfficial(): Promise<void> {
   if (!scriptPromise) {
     scriptPromise = new Promise((resolve, reject) => {
       const s = document.createElement("script");
-      s.src = "/brand/ck-vinheta.js";
+      s.src = publicUrl("brand/ck-vinheta.js");
       s.dataset.modo = "manual";
       s.onload = () => resolve();
       s.onerror = () => reject(new Error("vinheta indisponível"));

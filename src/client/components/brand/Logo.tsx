@@ -1,15 +1,16 @@
 import { useApp } from "../../lib/app-state";
 import type { LogoVariant } from "../../lib/types";
 import { cx } from "../ui";
+import { publicUrl } from "../../lib/api";
 
 export function useLogo(variant: LogoVariant) {
   const { brand } = useApp();
   const custom = brand?.logos?.[variant];
   if (custom) return { src: custom.url, custom: true };
-  if (variant === "principal" || variant === "transparent") return { src: "/brand/logo-ck-origem.webp", custom: false };
-  if (variant === "symbol" || variant === "dark") return { src: "/brand/ck-logo.svg", custom: false };
+  if (variant === "principal" || variant === "transparent") return { src: publicUrl("brand/logo-ck-origem.webp"), custom: false };
+  if (variant === "symbol" || variant === "dark") return { src: publicUrl("brand/ck-logo.svg"), custom: false };
   const sym = brand?.logos?.symbol;
-  return { src: sym?.url ?? "/brand/ck-logo.svg", custom: !!sym };
+  return { src: sym?.url ?? publicUrl("brand/ck-logo.svg"), custom: !!sym };
 }
 
 export function LogoMark({ className, variant = "symbol" }: { className?: string; variant?: LogoVariant }) {

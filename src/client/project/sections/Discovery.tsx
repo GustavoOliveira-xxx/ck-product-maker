@@ -9,6 +9,7 @@ import { Badge, Button, Card, ProgressRing, Tabs, Textarea, cx } from "../../com
 import { CollectionEditor } from "../../components/CollectionEditor";
 import { useProject } from "../ProjectContext";
 import { GenerateButton, PhaseHeader, useAiStatus } from "../common";
+import { publicUrl } from "../../lib/api";
 
 const groupLabels: Record<string, string> = { conception: "Concepção", users: "Usuários", scope: "Escopo", platform: "Plataforma", data: "Dados", business: "Negócio", quality: "Qualidade", identity: "Identidade" };
 
@@ -65,7 +66,7 @@ export default function Discovery() {
                       <div className={cx("max-w-[88%] rounded-3xl px-4 py-3 text-sm", m.role === "user" ? "rounded-br-lg bg-gradient-to-b from-purple/70 to-purple-deep/80 text-white" : "rounded-bl-lg bg-white/5 text-fg hairline")}>
                         {m.role === "assistant" && (
                           <div className="mb-1.5 flex items-center gap-2 text-[11px] text-fg-3">
-                            <img src="/brand/ck-logo.svg" alt="" className="size-4" />
+                            <img src={publicUrl("brand/ck-logo.svg")} alt="" className="size-4" />
                             Product Maker
                             {m.engine === "ai" ? <Badge tone="gold"><Sparkles className="size-2.5" /> IA</Badge> : <Badge><Cpu className="size-2.5" /> Local</Badge>}
                             {m.dimension && dimensionById.get(m.dimension) && <span>· {dimensionById.get(m.dimension)!.label}</span>}

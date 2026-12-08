@@ -1,10 +1,10 @@
 import { afterEach, describe, expect, it } from "vitest";
-import type { FastifyInstance } from "fastify";
-import { makeApp, registered, type Client } from "./helpers";
-import { setChatImplementation } from "../../src/server/ai/service";
-import { ProviderError } from "../../src/server/ai/providers";
+import type { Core } from "../../src/core";
+import { makeApp, Client } from "./helpers";
+import { setChatImplementation } from "../../src/core/ai/service";
+import { ProviderError } from "../../src/core/ai/providers";
 
-let app: FastifyInstance;
+let app: Core;
 afterEach(async () => { setChatImplementation(null); await app?.close(); });
 
 const KEY = "sk-ant-teste-1234567890-segredo";
@@ -18,13 +18,17 @@ async function withProvider(c: Client) {
 describe("provedores de IA", () => {
   it("guarda a chave criptografada e nunca a devolve", async () => {
     app = await makeApp();
-    const c = await registered(app);
+    const c = new Client(app);
     const p = await withProvider(c);
     const list = await c.get("/api/ai/providers");
     for (const body of [JSON.stringify(p), JSON.stringify(list.json)]) expect(body).not.toContain(KEY);
     expect(list.json.providers[0]).toMatchObject({ provider: "anthropic", isDefault: true, hasKey: true });
-    const raw = await (app as unknown as { ctx: { db: { all: (q: string) => Promise<Array<{ api_key_enc: string }>> } } }).ctx.db.all("SELECT api_key_enc FROM ai_providers");
-    expect(raw[0].api_key_enc).not.toContain(KEY);
+    const raw = await app.ctx.db.table<{ apiKeyEnc: string }>("providers").all();
+    expect(raw[0].apiKeyEnc).not.toContain(KEY);
+    expect(raw[0].apiKeyEnc).toMatch(/^v1\./);
+    const backup = await c.file("/api/data/export");
+    expect(new TextDecoder().decode(backup.data)).not.toContain(KEY);
+    expect(new TextDecoder().decode(backup.data)).not.toContain(raw[0].apiKeyEnc);
     expect((await c.get("/api/ai/status")).json).toMatchObject({ available: true, enabled: true });
     expect((await c.del(`/api/ai/providers/${p.id}`)).status).toBe(200);
     expect((await c.get("/api/ai/status")).json.available).toBe(false);
@@ -32,7 +36,7 @@ describe("provedores de IA", () => {
 
   it("testa conexão usando a implementação configurada", async () => {
     app = await makeApp();
-    const c = await registered(app);
+    const c = new Client(app);
     const p = await withProvider(c);
     setChatImplementation(async () => ({ text: "ok", model: "claude-opus-5-5" }));
     const r = await c.post(`/api/ai/providers/${p.id}/test`, {});
@@ -44,7 +48,7 @@ describe("provedores de IA", () => {
 describe("motores com IA", () => {
   it("descoberta usa a IA e sugestões não são aprovadas automaticamente", async () => {
     app = await makeApp();
-    const c = await registered(app);
+    const c = new Client(app);
     await withProvider(c);
     let seen = "";
     setChatImplementation(async (_cfg, req) => {
@@ -68,7 +72,7 @@ describe("motores com IA", () => {
 
   it("falha da IA cai no motor local com aviso", async () => {
     app = await makeApp();
-    const c = await registered(app);
+    const c = new Client(app);
     await withProvider(c);
     setChatImplementation(async () => { throw new ProviderError("unavailable", "Serviço fora do ar", 503); });
     const p = (await c.post("/api/projects", { name: "Clínica", idea: "Agenda para clínicas agendarem consultas." })).json.project;
@@ -81,7 +85,7 @@ describe("motores com IA", () => {
 
   it("sem fallback permitido a falha é informada e nada é salvo", async () => {
     app = await makeApp();
-    const c = await registered(app);
+    const c = new Client(app);
     await withProvider(c);
     await c.put("/api/ai/preferences", { enabled: true, discovery: true, generation: true, allowLocalFallback: false });
     setChatImplementation(async () => ({ text: "isto não é json", model: "x" }));
@@ -94,7 +98,7 @@ describe("motores com IA", () => {
 
   it("modo local ignora o provedor configurado", async () => {
     app = await makeApp();
-    const c = await registered(app);
+    const c = new Client(app);
     await withProvider(c);
     let called = false;
     setChatImplementation(async () => { called = true; return { text: "{}", model: "x" }; });
@@ -106,7 +110,7 @@ describe("motores com IA", () => {
 
   it("revisão de documento por IA devolve proposta sem aplicar", async () => {
     app = await makeApp();
-    const c = await registered(app);
+    const c = new Client(app);
     await withProvider(c);
     setChatImplementation(async () => ({ text: JSON.stringify({ content: "# Visão revisada pela IA\n\nTexto." }), model: "x" }));
     const p = (await c.post("/api/projects", { name: "Clínica", idea: "Agenda." })).json.project;

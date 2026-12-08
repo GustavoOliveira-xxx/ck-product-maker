@@ -3,7 +3,7 @@ import { Upload, Image as ImageIcon, Trash2, BadgeCheck, Library, Save, Crown, W
 import type { AssetRecord, Character, IdentityMode } from "../../../shared/schema";
 import { nextCode } from "../../../shared/ids";
 import { identityContrastIssues } from "../../../shared/identity";
-import { api, errorMessage } from "../../lib/api";
+import { api, errorMessage, publicUrl } from "../../lib/api";
 import { fmtBytes } from "../../lib/i18n";
 import { useApp } from "../../lib/app-state";
 import { Badge, Button, Card, EmptyState, Field, Input, Modal, Select, Tabs, TagInput, Toggle, cx } from "../../components/ui";
@@ -47,7 +47,7 @@ export default function IdentityStudio() {
   const logo = useMemo(() => {
     const a = assets?.find((x) => id.logoAssetIds.includes(x.id));
     if (a) return a.url;
-    return id.mode === "ck" ? "/brand/ck-logo.svg" : null;
+    return id.mode === "ck" ? publicUrl("brand/ck-logo.svg") : null;
   }, [assets, id.logoAssetIds, id.mode]);
   const contrast = useMemo(() => identityContrastIssues(id), [id]);
   const refAssets = (assets ?? []).filter((a) => a.kind !== "logo");
@@ -182,7 +182,7 @@ export default function IdentityStudio() {
               <Field label="Tipo do arquivo"><Select value={uploadKind} onChange={(e) => setUploadKind(e.target.value)} options={Object.entries(kindLabels).map(([value, label]) => ({ value, label }))} /></Field>
               <input ref={fileRef} type="file" multiple accept="image/png,image/jpeg,image/webp,image/svg+xml,image/gif,application/pdf" className="hidden" onChange={(e) => upload(e.target.files)} />
               <Button variant="gold" loading={uploading} icon={<Upload className="size-4" />} onClick={() => fileRef.current?.click()}>Enviar arquivos</Button>
-              <p className="flex flex-1 items-start gap-1.5 text-xs text-fg-3"><Info className="mt-0.5 size-3.5 shrink-0" /> PNG, JPG, WEBP, SVG, GIF ou PDF. O tipo real é verificado no servidor. SVG com scripts é recusado.</p>
+              <p className="flex flex-1 items-start gap-1.5 text-xs text-fg-3"><Info className="mt-0.5 size-3.5 shrink-0" /> PNG, JPG, WEBP, SVG, GIF ou PDF. O tipo real é verificado pelo conteúdo do arquivo. SVG com scripts é recusado.</p>
             </Card>
           )}
           {!assets ? null : !assets.length ? (

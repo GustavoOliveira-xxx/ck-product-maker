@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it } from "vitest";
-import type { FastifyInstance } from "fastify";
-import { makeApp, registered, type Client } from "./helpers";
+import type { Core } from "../../src/core";
+import { makeApp, Client } from "./helpers";
 
-let app: FastifyInstance;
+let app: Core;
 afterEach(async () => { await app?.close(); });
 
 async function create(c: Client, name = "Agenda Clínica") {
@@ -12,21 +12,20 @@ async function create(c: Client, name = "Agenda Clínica") {
 }
 
 describe("projetos", () => {
-  it("cria projeto com descoberta iniciada e isola entre usuários", async () => {
-    app = await makeApp({ registration: "open" });
-    const a = await registered(app, "a@example.com");
-    const b = await registered(app, "b@example.com");
+  it("cria projeto com descoberta iniciada e lista", async () => {
+    app = await makeApp();
+    const a = new Client(app);
     const p = await create(a);
     expect(p.spec.discovery.messages.length).toBeGreaterThan(0);
-    expect((await b.get(`/api/projects/${p.id}`)).status).toBe(404);
-    expect((await b.put(`/api/projects/${p.id}/spec`, { spec: p.spec, baseRevision: p.revision, summary: "x" })).status).toBe(404);
-    expect((await b.get("/api/projects")).json.projects).toEqual([]);
     expect((await a.get("/api/projects")).json.projects.length).toBe(1);
+    expect((await a.get("/api/projects/prj_nao_existe")).status).toBe(404);
+    expect((await a.del(`/api/projects/${p.id}`)).status).toBe(200);
+    expect((await a.get("/api/projects")).json.projects).toEqual([]);
   });
 
   it("controla concorrência por revisão", async () => {
     app = await makeApp();
-    const c = await registered(app);
+    const c = new Client(app);
     const p = await create(c);
     const spec = { ...p.spec, constraints: ["Orçamento baixo"] };
     const ok = await c.put(`/api/projects/${p.id}/spec`, { spec, baseRevision: p.revision, summary: "Restrições" });
@@ -39,7 +38,7 @@ describe("projetos", () => {
 
   it("exige motivo para alterar item aprovado e registra no histórico", async () => {
     app = await makeApp();
-    const c = await registered(app);
+    const c = new Client(app);
     let p = await create(c);
     p = (await c.post(`/api/projects/${p.id}/discovery/synthesize`, { baseRevision: p.revision, mode: "local" })).json.project;
     const spec = structuredClone(p.spec);
@@ -59,7 +58,7 @@ describe("projetos", () => {
 
   it("percorre descoberta, geração, validação e conclusão bloqueada", async () => {
     app = await makeApp();
-    const c = await registered(app);
+    const c = new Client(app);
     let p = await create(c);
     const dim = p.spec.discovery.currentDimension;
     let r = await c.post(`/api/projects/${p.id}/discovery/answer`, { answer: "Recepcionistas, médicos e pacientes.", dimension: dim, baseRevision: p.revision, mode: "auto" });
@@ -92,7 +91,7 @@ describe("projetos", () => {
 
   it("versões: restaura com motivo e compara documentos", async () => {
     app = await makeApp();
-    const c = await registered(app);
+    const c = new Client(app);
     let p = await create(c);
     const v1 = p.revision;
     p = (await c.post(`/api/projects/${p.id}/discovery/synthesize`, { baseRevision: p.revision, mode: "local" })).json.project;
@@ -108,7 +107,7 @@ describe("projetos", () => {
 
   it("duplica, busca e aplica padrão", async () => {
     app = await makeApp();
-    const c = await registered(app);
+    const c = new Client(app);
     let p = await create(c);
     p = (await c.post(`/api/projects/${p.id}/patterns/audit-log`, { baseRevision: p.revision })).json.project;
     expect(p.spec.requirements.length).toBeGreaterThan(0);

@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { CheckCircle2, AlertTriangle, Info, XCircle, X } from "lucide-react";
-import { api, ApiError } from "./api";
+import { api, errorMessage } from "./api";
 import type { Brand, Settings, User } from "./types";
 
 interface ToastItem {
@@ -13,8 +13,8 @@ interface ToastItem {
 interface AppState {
   user: User | null;
   ready: boolean;
+  fatal: string | null;
   setUser: (u: User | null) => void;
-  logout: () => Promise<void>;
   settings: Settings;
   saveSettings: (patch: Partial<Settings>) => Promise<void>;
   brand: Brand | null;
@@ -56,6 +56,7 @@ function usePrefersReduced() {
 export function AppProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [ready, setReady] = useState(false);
+  const [fatal, setFatal] = useState<string | null>(null);
   const [settings, setSettings] = useState<Settings>(readLocal);
   const [brand, setBrand] = useState<Brand | null>(null);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
@@ -77,11 +78,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     api
       .get<{ user: User | null }>("/api/auth/me")
-      .then((r) => setUser(r.user))
-      .catch((e) => {
-        if (!(e instanceof ApiError && e.status === 401)) console.error(e);
+      .then((r) => {
+        setUser(r.user);
+        setReady(true);
       })
-      .finally(() => setReady(true));
+      .catch((e) => setFatal(errorMessage(e)));
   }, []);
 
   useEffect(() => {
@@ -110,13 +111,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     await api.put("/api/settings", patch);
   }, [settings]);
 
-  const logout = useCallback(async () => {
-    await api.post("/api/auth/logout").catch(() => {});
-    setUser(null);
-    setBrand(null);
-  }, []);
-
-  const value = useMemo<AppState>(() => ({ user, ready, setUser, logout, settings, saveSettings, brand, refreshBrand, toast, reducedMotion }), [user, ready, logout, settings, saveSettings, brand, refreshBrand, toast, reducedMotion]);
+  const value = useMemo<AppState>(() => ({ user, ready, fatal, setUser, settings, saveSettings, brand, refreshBrand, toast, reducedMotion }), [user, ready, fatal, settings, saveSettings, brand, refreshBrand, toast, reducedMotion]);
 
   return (
     <Ctx.Provider value={value}>
