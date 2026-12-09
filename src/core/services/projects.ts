@@ -82,7 +82,7 @@ export async function getProject(db: LocalDb, id: string, touch = false): Promis
 }
 
 async function insertVersion(db: LocalDb, projectId: string, version: number, spec: ProjectSpec, summary: string, sections: string[], reason: string, author: string) {
-  await versions(db).put({ id: uid("ver"), projectId, version, summary: summary.slice(0, 500), sections, reason: reason.slice(0, 1000), author, spec, createdAt: nowIso() });
+  await versions(db).put({ id: uid("ver"), projectId, version, summary: summary.slice(0, 500), sections, reason: reason.slice(0, 5000), author, spec, createdAt: nowIso() });
 }
 
 export async function createProject(db: LocalDb, author: string, input: { name: string; description: string; templateId: string; spec: ProjectSpec }): Promise<ProjectRecord> {

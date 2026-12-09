@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "../../shared/zod-locale";
 import type { AgentRole } from "../../shared/methodology";
 import { agentRoles, requirementPrefixes } from "../../shared/methodology";
 import type { Entity, ProjectSpec } from "../../shared/schema";

@@ -178,6 +178,19 @@ try {
     await shot("09-backup");
   });
 
+  await step("projeto com ideia longa em Markdown", async () => {
+    const block = "## Visão de longo prazo\n\nTransformar a plataforma em uma experiência que acompanha o estudante em diferentes etapas da formação.\n\n**A escola ensina. A plataforma organiza, orienta e conecta.**\n\n";
+    const idea = block.repeat(160);
+    await page.goto(at("/novo"));
+    await page.getByPlaceholder(/Agenda Clínica/).fill("Ideia Longa");
+    await page.getByPlaceholder(/pequenas clínicas/).fill(idea);
+    for (let i = 0; i < 3; i++) await page.getByRole("button", { name: /Avançar/ }).click();
+    await page.getByRole("heading", { name: "Visão de longo prazo" }).first().waitFor({ timeout: 10000 });
+    await page.getByRole("button", { name: /Criar e iniciar descoberta/ }).click();
+    await page.waitForURL(/\/descoberta$/, { timeout: 20000 });
+    await page.getByLabel("Sua resposta").waitFor();
+  });
+
   await step("layout móvel", async () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(`${projectUrl}/funcionalidades`);

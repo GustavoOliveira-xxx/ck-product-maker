@@ -113,14 +113,14 @@ export async function createAsset(db: LocalDb, input: { projectId: string | null
   const id = input.id ?? uid("ast");
   const bytes = input.content.slice().buffer as ArrayBuffer;
   await dataTable(db).put({ id, bytes });
-  await metaTable(db).put({ id, projectId: input.projectId, kind: input.kind, name, mimeType: mime, size: input.content.length, label: input.label.slice(0, 200), notes: input.notes.slice(0, 2000), sha256: await sha256Hex(input.content), createdAt: input.createdAt ?? nowIso() });
+  await metaTable(db).put({ id, projectId: input.projectId, kind: input.kind, name, mimeType: mime, size: input.content.length, label: input.label.slice(0, 200), notes: input.notes.slice(0, 20000), sha256: await sha256Hex(input.content), createdAt: input.createdAt ?? nowIso() });
   return getAssetMeta(db, id);
 }
 
 export async function updateAsset(db: LocalDb, id: string, patch: { label?: string; notes?: string; kind?: AssetKind }): Promise<AssetRecord> {
   const cur = await metaTable(db).get(id);
   if (!cur) throw notFound("Arquivo não encontrado.");
-  await metaTable(db).put({ ...cur, label: (patch.label ?? cur.label).slice(0, 200), notes: (patch.notes ?? cur.notes).slice(0, 2000), kind: patch.kind ?? cur.kind });
+  await metaTable(db).put({ ...cur, label: (patch.label ?? cur.label).slice(0, 200), notes: (patch.notes ?? cur.notes).slice(0, 20000), kind: patch.kind ?? cur.kind });
   return getAssetMeta(db, id);
 }
 

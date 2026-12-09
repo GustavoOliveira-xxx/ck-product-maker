@@ -8,6 +8,7 @@ import type { Identity, ProjectRecord } from "../lib/types";
 import { templates } from "../../shared/templates";
 import { Button, Card, Field, Input, SectionHeader, Textarea, cx } from "../components/ui";
 import { Page } from "../layout/AppShell";
+import { Markdown } from "../components/ui/Markdown";
 
 const icons: Record<string, typeof Sparkles> = { Sparkles, Cloud, Boxes, Handshake, GraduationCap, CalendarCheck, Wallet, Smartphone, Webhook, LayoutDashboard };
 
@@ -137,7 +138,10 @@ export function NewProject() {
               </div>
               <div>
                 <div className="text-xs uppercase tracking-wider text-fg-3">Ideia</div>
-                <p className="mt-1 whitespace-pre-wrap text-sm text-fg-2">{form.idea}</p>
+                <div className="mt-1 max-h-[28rem] overflow-y-auto rounded-2xl bg-white/3 p-4 text-sm hairline">
+                  <Markdown content={form.idea} />
+                </div>
+                <p className="mt-1 text-right text-[11px] text-fg-3">{form.idea.length.toLocaleString("pt-BR")} caracteres</p>
               </div>
               <div>
                 <div className="text-xs uppercase tracking-wider text-fg-3">Identidade visual</div>

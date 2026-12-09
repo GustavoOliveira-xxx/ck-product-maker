@@ -23,6 +23,27 @@ describe("projetos", () => {
     expect((await a.get("/api/projects")).json.projects).toEqual([]);
   });
 
+  it("aceita ideia e descrição longas e explica em português quando passa do limite", async () => {
+    app = await makeApp();
+    const c = new Client(app);
+    const paragraph = "A plataforma organiza, orienta e conecta o estudante às possibilidades do seu futuro, com acompanhamento da escola e dos responsáveis. ";
+    const idea = paragraph.repeat(260);
+    const description = paragraph.repeat(80);
+    expect(idea.length).toBeGreaterThan(30000);
+    expect(description.length).toBeGreaterThan(10000);
+    const r = await c.post("/api/projects", { name: "EvoluCK", idea, description });
+    expect(r.status).toBe(200);
+    let p = r.json.project;
+    expect(p.spec.discovery.messages.some((m: { content: string }) => m.content === idea.trim())).toBe(true);
+    const answer = await c.post(`/api/projects/${p.id}/discovery/answer`, { answer: paragraph.repeat(150), baseRevision: p.revision, mode: "local" });
+    expect(answer.status).toBe(200);
+    p = answer.json.project;
+    expect((await c.post(`/api/projects/${p.id}/discovery/synthesize`, { baseRevision: p.revision, mode: "local" })).status).toBe(200);
+    const tooBig = await c.post("/api/projects", { name: "Grande demais", idea: "x".repeat(100001) });
+    expect(tooBig.status).toBe(400);
+    expect(tooBig.json.error.details[0].message).toBe("Ideia: Texto longo demais: 100.001 caracteres, o máximo é 100.000.");
+  });
+
   it("controla concorrência por revisão", async () => {
     app = await makeApp();
     const c = new Client(app);

@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "../../shared/zod-locale";
 import { identitySchema, type ProjectSpec } from "../../shared/schema";
 import { templates } from "../../shared/templates";
 import { patterns } from "../../shared/patterns";
@@ -105,7 +105,7 @@ export function libraryRoutes(app: Router, ctx: AppContext) {
   });
 
   app.post("/api/identities", async (req) => {
-    const body = parseBody(z.object({ name: z.string().trim().min(2).max(120), description: z.string().max(1000).default(""), identity: z.unknown().optional(), projectId: z.string().max(60).optional() }), req.body);
+    const body = parseBody(z.object({ name: z.string().trim().min(2).max(120), description: z.string().max(20000).default(""), identity: z.unknown().optional(), projectId: z.string().max(60).optional() }), req.body);
     let identity = body.identity ? identitySchema.parse(body.identity) : null;
     if (body.projectId) identity = (await getProject(db(), body.projectId)).spec.identity;
     if (!identity) identity = identitySchema.parse({});
@@ -116,7 +116,7 @@ export function libraryRoutes(app: Router, ctx: AppContext) {
   });
 
   app.put("/api/identities/:id", async (req) => {
-    const body = parseBody(z.object({ name: z.string().trim().min(2).max(120), description: z.string().max(1000).default(""), identity: z.unknown() }), req.body);
+    const body = parseBody(z.object({ name: z.string().trim().min(2).max(120), description: z.string().max(20000).default(""), identity: z.unknown() }), req.body);
     const identity = identitySchema.parse(body.identity);
     const cur = await identities().get(req.params.id);
     if (!cur) throw notFound("Identidade não encontrada.");
@@ -130,7 +130,7 @@ export function libraryRoutes(app: Router, ctx: AppContext) {
   });
 
   app.post("/api/projects/:id/identity/apply", async (req) => {
-    const body = parseBody(z.object({ identityId: z.string().min(1).max(60), baseRevision: z.number().int().min(1), reason: z.string().max(1000).optional(), keepCharacters: z.boolean().default(true) }), req.body);
+    const body = parseBody(z.object({ identityId: z.string().min(1).max(60), baseRevision: z.number().int().min(1), reason: z.string().max(5000).optional(), keepCharacters: z.boolean().default(true) }), req.body);
     const project = await getProject(db(), req.params.id);
     let identity;
     if (body.identityId === "ck") identity = ckIdentity();

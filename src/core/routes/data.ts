@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "../../shared/zod-locale";
 import { nowIso } from "../../shared/ids";
 import { parseSpec } from "../../shared/schema";
 import { badRequest } from "../errors";

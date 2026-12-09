@@ -1,7 +1,7 @@
-import { z } from "zod";
+import { z } from "./zod-locale";
 
-const str = (max = 4000) => z.string().max(max).default("");
-const strList = (max = 400) => z.array(z.string().max(2000)).max(max).default([]);
+const str = (max = 100000) => z.string().max(max).default("");
+const strList = (max = 400) => z.array(z.string().max(20000)).max(max).default([]);
 const isoDate = () => z.string().max(40).default("");
 
 export const knowledgeStatuses = ["confirmed", "suggested", "pending", "discarded", "needs_validation"] as const;
@@ -50,7 +50,7 @@ export type ProjectPhase = (typeof projectPhases)[number];
 export const knowledgeItemSchema = z.object({
   id: z.string().max(40),
   dimension: z.string().max(60),
-  statement: z.string().max(4000),
+  statement: z.string().max(100000),
   status: z.enum(knowledgeStatuses).default("pending"),
   source: z.enum(sources).default("user"),
   note: str(1000),
@@ -61,9 +61,9 @@ export const knowledgeItemSchema = z.object({
 export const messageSchema = z.object({
   id: z.string().max(40),
   role: z.enum(["assistant", "user", "system"]),
-  content: z.string().max(12000),
+  content: z.string().max(100000),
   dimension: str(60),
-  context: str(2000),
+  context: str(20000),
   options: strList(12),
   engine: z.enum(["local", "ai"]).default("local"),
   createdAt: isoDate(),
@@ -98,7 +98,7 @@ export const decisionSchema = z.object({
   title: z.string().max(300),
   description: str(),
   rationale: str(),
-  alternatives: str(2000),
+  alternatives: str(20000),
   phase: z.enum(projectPhases).default("conception"),
   status: z.enum(decisionStatuses).default("proposed"),
   source: z.enum(sources).default("user"),
@@ -108,20 +108,20 @@ export const decisionSchema = z.object({
 
 export const riskSchema = z.object({
   id: z.string().max(40),
-  description: z.string().max(2000),
+  description: z.string().max(20000),
   impact: z.enum(["high", "medium", "low"]).default("medium"),
   likelihood: z.enum(["high", "medium", "low"]).default("medium"),
-  mitigation: str(2000),
+  mitigation: str(20000),
   status: z.enum(["open", "mitigated", "accepted", "discarded"]).default("open"),
   source: z.enum(sources).default("system"),
 });
 
 export const contradictionSchema = z.object({
   id: z.string().max(40),
-  description: z.string().max(2000),
+  description: z.string().max(20000),
   references: strList(20),
   status: z.enum(["open", "resolved", "dismissed"]).default("open"),
-  resolution: str(2000),
+  resolution: str(20000),
   source: z.enum(sources).default("system"),
 });
 
@@ -130,7 +130,7 @@ export const requirementSchema = z.object({
   type: z.enum(requirementTypes).default("functional"),
   title: z.string().max(400),
   description: str(),
-  rationale: str(2000),
+  rationale: str(20000),
   priority: z.enum(priorities).default("P1"),
   status: z.enum(itemStatuses).default("draft"),
   source: z.enum(sources).default("user"),
@@ -142,7 +142,7 @@ export const requirementSchema = z.object({
 export const roleSchema = z.object({
   id: z.string().max(40),
   name: z.string().max(200),
-  description: str(2000),
+  description: str(20000),
   permissions: strList(120),
   restrictions: strList(60),
   status: z.enum(itemStatuses).default("draft"),
@@ -153,7 +153,7 @@ export const journeySchema = z.object({
   id: z.string().max(40),
   name: z.string().max(300),
   roleId: str(40),
-  goal: str(2000),
+  goal: str(20000),
   steps: strList(80),
   painPoints: strList(40),
   status: z.enum(itemStatuses).default("draft"),
@@ -174,14 +174,14 @@ export const useCaseSchema = z.object({
 export const moduleSchema = z.object({
   id: z.string().max(40),
   name: z.string().max(200),
-  description: str(2000),
+  description: str(20000),
 });
 
 export const featureSchema = z.object({
   id: z.string().max(40),
   moduleId: str(40),
   name: z.string().max(300),
-  goal: str(2000),
+  goal: str(20000),
   description: str(),
   actor: str(300),
   rules: strList(60),
@@ -202,7 +202,7 @@ export const techChoiceSchema = z.object({
   id: z.string().max(40),
   layer: z.string().max(120),
   technology: z.string().max(200),
-  rationale: str(2000),
+  rationale: str(20000),
   alternatives: str(1000),
   mandatory: z.boolean().default(false),
   status: z.enum(itemStatuses).default("suggested"),
@@ -243,7 +243,7 @@ export const attributeSchema = z.object({
 export const entitySchema = z.object({
   id: z.string().max(40),
   name: z.string().max(120),
-  description: str(2000),
+  description: str(20000),
   attributes: z.array(attributeSchema).max(120).default([]),
   indexes: strList(40),
   constraints: strList(40),
@@ -271,8 +271,8 @@ export const screenSchema = z.object({
   name: z.string().max(200),
   route: str(300),
   roleIds: strList(20),
-  purpose: str(2000),
-  layout: str(2000),
+  purpose: str(20000),
+  layout: str(20000),
   components: strList(80),
   featureIds: strList(40),
   loadingState: str(1000),
@@ -335,9 +335,9 @@ export const businessRuleSchema = z.object({
   id: z.string().max(40),
   title: z.string().max(400),
   description: str(),
-  condition: str(2000),
-  action: str(2000),
-  exceptions: str(2000),
+  condition: str(20000),
+  action: str(20000),
+  exceptions: str(20000),
   featureIds: strList(40),
   status: z.enum(itemStatuses).default("draft"),
   source: z.enum(sources).default("user"),
@@ -369,7 +369,7 @@ export const storySchema = z.object({
 export const epicSchema = z.object({
   id: z.string().max(40),
   name: z.string().max(300),
-  goal: str(2000),
+  goal: str(20000),
   moduleId: str(40),
   order: z.number().int().min(0).max(999).default(0),
   stories: z.array(storySchema).max(120).default([]),
@@ -417,8 +417,8 @@ export const identitySchema = z.object({
   visualName: str(200),
   concept: str(),
   personality: strList(20),
-  positioning: str(2000),
-  audience: str(2000),
+  positioning: str(20000),
+  audience: str(20000),
   graphicStyle: str(1000),
   primary: z.array(colorSchema).max(12).default([]),
   secondary: z.array(colorSchema).max(12).default([]),
@@ -459,9 +459,9 @@ export const auditIssueSchema = z.object({
   id: z.string().max(40),
   severity: z.enum(severities),
   category: z.string().max(80),
-  message: z.string().max(2000),
+  message: z.string().max(20000),
   target: str(200),
-  suggestion: str(2000),
+  suggestion: str(20000),
   section: str(60),
 });
 
@@ -475,7 +475,7 @@ export const validationSchema = z.object({
 export const deliverySchema = z.object({
   targets: z.array(z.enum(["claude-code", "codex", "generic", "design-ai", "image-ai"])).default(["claude-code", "generic"]),
   includeReferences: z.boolean().default(true),
-  extraInstructions: str(4000),
+  extraInstructions: str(100000),
 });
 
 export const docOverrideSchema = z.object({

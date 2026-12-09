@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "../../shared/zod-locale";
 import { strToU8, zipSync } from "fflate";
 import { projectStatuses, type ProjectRecord, type ProjectSpec } from "../../shared/schema";
 import { applyTemplate, templateById } from "../../shared/templates";
@@ -65,7 +65,7 @@ export function projectRoutes(app: Router, ctx: AppContext) {
   });
 
   app.post("/api/projects", async (req) => {
-    const body = parseBody(z.object({ name: z.string().trim().min(2, "Dê um nome ao projeto.").max(120), description: z.string().max(2000).default(""), templateId: z.string().default("blank"), idea: z.string().max(8000).default(""), identityMode: z.enum(["own", "ck", "generated"]).default("own"), libraryIdentityId: z.string().max(60).optional() }), req.body);
+    const body = parseBody(z.object({ name: z.string().trim().min(2, "Dê um nome ao projeto.").max(120), description: z.string().max(20000).default(""), templateId: z.string().default("blank"), idea: z.string().max(100000).default(""), identityMode: z.enum(["own", "ck", "generated"]).default("own"), libraryIdentityId: z.string().max(60).optional() }), req.body);
     if (!templateById.has(body.templateId)) throw badRequest("Template desconhecido.");
     let spec = applyTemplate(body.templateId);
     spec.vision.name = body.name;
@@ -88,13 +88,13 @@ export function projectRoutes(app: Router, ctx: AppContext) {
   });
 
   app.put("/api/projects/:id/spec", async (req) => {
-    const body = parseBody(z.object({ spec: z.unknown(), baseRevision: revision, summary: z.string().max(300).default(""), reason: z.string().max(1000).optional() }), req.body);
+    const body = parseBody(z.object({ spec: z.unknown(), baseRevision: revision, summary: z.string().max(300).default(""), reason: z.string().max(5000).optional() }), req.body);
     const project = await P.saveSpec(ctx.db, ctx.user().name, req.params.id, body);
     return { project, phases: phaseProgress(project.spec, project.templateId) };
   });
 
   app.patch("/api/projects/:id", async (req) => {
-    const body = parseBody(z.object({ name: z.string().trim().min(2).max(120).optional(), description: z.string().max(2000).optional(), status: z.enum(projectStatuses).optional() }), req.body);
+    const body = parseBody(z.object({ name: z.string().trim().min(2).max(120).optional(), description: z.string().max(20000).optional(), status: z.enum(projectStatuses).optional() }), req.body);
     return { project: await P.updateMeta(ctx.db, req.params.id, body) };
   });
 
@@ -117,7 +117,7 @@ export function projectRoutes(app: Router, ctx: AppContext) {
   });
 
   app.post("/api/projects/:id/versions/:v/restore", async (req) => {
-    const body = parseBody(z.object({ reason: z.string().trim().min(3, "Informe o motivo da restauração.").max(1000) }), req.body);
+    const body = parseBody(z.object({ reason: z.string().trim().min(3, "Informe o motivo da restauração.").max(5000) }), req.body);
     return { project: await P.restoreVersion(ctx.db, ctx.user().name, req.params.id, Number(req.params.v), body.reason) };
   });
 
@@ -157,7 +157,7 @@ export function projectRoutes(app: Router, ctx: AppContext) {
   });
 
   app.post("/api/projects/:id/discovery/answer", async (req) => {
-    const body = parseBody(z.object({ answer: z.string().trim().min(1, "Escreva uma resposta.").max(8000), dimension: z.string().max(60).optional(), baseRevision: revision, mode }), req.body);
+    const body = parseBody(z.object({ answer: z.string().trim().min(1, "Escreva uma resposta.").max(100000), dimension: z.string().max(60).optional(), baseRevision: revision, mode }), req.body);
     const project = await P.getProject(ctx.db, req.params.id);
     checkRevision(project, body.baseRevision);
     const out = await E.discoveryAnswer(deps(), project, body.answer, body.dimension, body.mode);
@@ -165,7 +165,7 @@ export function projectRoutes(app: Router, ctx: AppContext) {
   });
 
   app.post("/api/projects/:id/discovery/start", async (req) => {
-    const body = parseBody(z.object({ idea: z.string().max(8000).default(""), baseRevision: revision }), req.body);
+    const body = parseBody(z.object({ idea: z.string().max(100000).default(""), baseRevision: revision }), req.body);
     const project = await P.getProject(ctx.db, req.params.id);
     return persistOutcome(ctx, project, E.discoveryStart(project, body.idea), body.baseRevision);
   });
@@ -193,7 +193,7 @@ export function projectRoutes(app: Router, ctx: AppContext) {
     const kinds = ["architecture", "data-model", "ux", "flows", "roadmap", "acceptance", "identity", "character"] as const;
     const kind = z.enum(kinds).safeParse(req.params.kind);
     if (!kind.success) throw notFound("Gerador desconhecido.");
-    const body = parseBody(z.object({ baseRevision: revision, mode, overwrite: z.boolean().default(false), personality: z.array(z.string().max(60)).max(12).optional(), notes: z.string().max(2000).optional(), characterId: z.string().max(40).optional(), referenceNotes: z.array(z.string().max(1000)).max(20).optional(), dark: z.boolean().nullable().optional(), preferredHue: z.number().min(0).max(360).nullable().optional(), reason: z.string().max(1000).optional() }), req.body);
+    const body = parseBody(z.object({ baseRevision: revision, mode, overwrite: z.boolean().default(false), personality: z.array(z.string().max(60)).max(12).optional(), notes: z.string().max(20000).optional(), characterId: z.string().max(40).optional(), referenceNotes: z.array(z.string().max(20000)).max(20).optional(), dark: z.boolean().nullable().optional(), preferredHue: z.number().min(0).max(360).nullable().optional(), reason: z.string().max(5000).optional() }), req.body);
     const project = await P.getProject(ctx.db, req.params.id);
     checkRevision(project, body.baseRevision);
     const out = await E.generate(deps(), project, kind.data, body.mode, body);
@@ -246,7 +246,7 @@ export function projectRoutes(app: Router, ctx: AppContext) {
   });
 
   app.put("/api/projects/:id/documents/:key", async (req) => {
-    const body = parseBody(z.object({ content: z.string().min(1).max(400000), baseRevision: revision, reason: z.string().max(1000).optional() }), req.body);
+    const body = parseBody(z.object({ content: z.string().min(1).max(400000), baseRevision: revision, reason: z.string().max(5000).optional() }), req.body);
     const def = documents.find((d) => d.key === req.params.key);
     if (!def) throw notFound("Documento não encontrado.");
     if (def.key === "design-tokens") {
@@ -263,7 +263,7 @@ export function projectRoutes(app: Router, ctx: AppContext) {
   });
 
   app.post("/api/projects/:id/documents/:key/reset", async (req) => {
-    const body = parseBody(z.object({ baseRevision: revision, reason: z.string().max(1000).optional() }), req.body);
+    const body = parseBody(z.object({ baseRevision: revision, reason: z.string().max(5000).optional() }), req.body);
     const def = documents.find((d) => d.key === req.params.key);
     if (!def) throw notFound("Documento não encontrado.");
     const project = await P.getProject(ctx.db, req.params.id);
@@ -273,7 +273,7 @@ export function projectRoutes(app: Router, ctx: AppContext) {
   });
 
   app.post("/api/projects/:id/documents/:key/revise", async (req) => {
-    const body = parseBody(z.object({ instruction: z.string().trim().min(3).max(2000) }), req.body);
+    const body = parseBody(z.object({ instruction: z.string().trim().min(3).max(20000) }), req.body);
     const def = documents.find((d) => d.key === req.params.key);
     if (!def || def.key === "design-tokens") throw badRequest("Este documento não pode ser revisado por IA.");
     const project = await P.getProject(ctx.db, req.params.id);

@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "../../shared/zod-locale";
 import { badRequest } from "../errors";
 import { parseBody, type AppContext } from "../context";
 import type { Router } from "../router";
@@ -29,7 +29,7 @@ export function assetRoutes(app: Router, ctx: AppContext) {
   });
 
   app.patch("/api/assets/:id", async (req) => {
-    const body = parseBody(z.object({ label: z.string().max(200).optional(), notes: z.string().max(2000).optional(), kind: z.enum(assetKinds).optional() }), req.body);
+    const body = parseBody(z.object({ label: z.string().max(200).optional(), notes: z.string().max(20000).optional(), kind: z.enum(assetKinds).optional() }), req.body);
     return { asset: await updateAsset(ctx.db, req.params.id, body) };
   });
 

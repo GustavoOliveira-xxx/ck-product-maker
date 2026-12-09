@@ -227,7 +227,7 @@ function mergeById<T extends { id: string; status: string }>(current: T[], incom
 function appendVision(spec: ProjectSpec, field: keyof ProjectSpec["vision"], text: string) {
   const cur = spec.vision[field];
   if (!cur) spec.vision[field] = text;
-  else if (!normalizeText(cur).includes(normalizeText(text))) spec.vision[field] = `${cur}\n${text}`;
+  else if (!normalizeText(cur).includes(normalizeText(text)) && cur.length + text.length < 99000) spec.vision[field] = `${cur}\n${text}`;
 }
 
 export function message(role: Message["role"], content: string, extra: Partial<Message> = {}): Message {

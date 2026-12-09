@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "../../shared/zod-locale";
 import { nowIso, uid } from "../../shared/ids";
 import { agentRoles } from "../../shared/methodology";
 import { maskKey } from "../vault";

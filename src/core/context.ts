@@ -36,8 +36,31 @@ export function fileResult(filename: string, type: string, data: Uint8Array | st
   return { kind: "file", filename: filename.replace(/[^a-zA-Z0-9._-]/g, "_"), type, data: typeof data === "string" ? new TextEncoder().encode(data) : data };
 }
 
+const fieldLabels: Record<string, string> = {
+  name: "Nome",
+  description: "Descrição",
+  idea: "Ideia",
+  answer: "Resposta",
+  instruction: "Instrução",
+  reason: "Motivo",
+  notes: "Notas",
+  content: "Conteúdo",
+  label: "Nome de exibição",
+  model: "Modelo",
+  apiKey: "Chave de API",
+  baseUrl: "URL base",
+  summary: "Resumo",
+};
+
 export function parseBody<T>(schema: z.ZodType<T>, value: unknown): T {
   const r = schema.safeParse(value ?? {});
-  if (!r.success) throw badRequest("Dados inválidos.", r.error.issues.map((i) => ({ path: i.path.join("."), message: i.message })));
+  if (!r.success) {
+    const details = r.error.issues.map((i) => {
+      const key = String(i.path[0] ?? "");
+      const label = fieldLabels[key];
+      return { path: i.path.join("."), message: label ? `${label}: ${i.message}` : i.message };
+    });
+    throw badRequest("Não foi possível salvar.", details);
+  }
   return r.data;
 }
