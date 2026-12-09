@@ -4,7 +4,8 @@ import type { Feature } from "../../../shared/schema";
 import { complexities, priorities, releases } from "../../../shared/schema";
 import { statusLabels } from "../../../shared/methodology";
 import { nextCode } from "../../../shared/ids";
-import { Badge, Button, Card, Input, Select, Stat, Tabs, Textarea } from "../../components/ui";
+import { Badge, Button, Card, Field, Input, Select, Stat, Tabs, Textarea, cx } from "../../components/ui";
+import { useCreateDialog } from "../../components/CreateDialog";
 import { CollectionEditor, PriorityBadge } from "../../components/CollectionEditor";
 import { useProject } from "../ProjectContext";
 import { GenerateButton, PhaseHeader } from "../common";
@@ -22,6 +23,7 @@ export default function Features() {
   const reqOptions = spec.requirements.filter((r) => r.status !== "discarded").map((r) => ({ value: r.id, label: `${r.id} ${r.title}` }));
   const featOptions = active.map((f) => ({ value: f.id, label: `${f.id} ${f.name}` }));
   const shown = useMemo(() => spec.features.filter((f) => (mod === "all" || f.moduleId === mod) && (rel === "all" || f.release === rel)), [spec.features, mod, rel]);
+  const newModule = useCreateDialog(() => ({ id: nextCode("MOD", spec.modules.map((m) => m.id), 2), name: "", description: "" }), (m) => update((d) => { d.modules.push({ ...m, name: m.name.trim() || "Novo módulo" }); }, `Novo módulo: ${m.id}`));
   const counts = { mvp: active.filter((f) => f.release === "mvp").length, approved: active.filter((f) => f.status === "approved").length, noCriteria: active.filter((f) => !f.acceptanceCriteria.length).length };
 
   return (
@@ -83,14 +85,14 @@ export default function Features() {
         <div className="space-y-3">
           {!readOnly && (
             <div className="flex justify-end">
-              <Button variant="primary" icon={<Plus className="size-4" />} onClick={() => update((d) => { d.modules.push({ id: nextCode("MOD", d.modules.map((m) => m.id), 2), name: "Novo módulo", description: "" }); }, "Novo módulo")}>Adicionar módulo</Button>
+              <Button variant="primary" icon={<Plus className="size-4" />} onClick={newModule.start}>Adicionar módulo</Button>
             </div>
           )}
           {!spec.modules.length && <Card className="text-center text-sm text-fg-3">Nenhum módulo. Módulos agrupam funcionalidades e épicos.</Card>}
           {spec.modules.map((m) => {
             const n = spec.features.filter((f) => f.moduleId === m.id && f.status !== "discarded").length;
             return (
-              <Card key={m.id} className="grid gap-3 p-4 md:grid-cols-[auto_1fr_auto] md:items-start">
+              <Card key={m.id} id={`item-${m.id}`} className={cx("grid gap-3 p-4 md:grid-cols-[auto_1fr_auto] md:items-start", newModule.flash === m.id && "ring-2 ring-gold/60")}>
                 <div className="flex items-center gap-2"><Boxes className="size-5 text-lilac" /><span className="font-mono text-xs text-gold">{m.id}</span></div>
                 <fieldset disabled={readOnly} className="grid gap-2">
                   <Input value={m.name} aria-label="Nome do módulo" onChange={(e) => update((d) => { const x = d.modules.find((y) => y.id === m.id); if (x) x.name = e.target.value; }, `Módulo ${m.id}`)} />
@@ -105,6 +107,10 @@ export default function Features() {
           })}
         </div>
       )}
+      {newModule.dialog({ title: "Novo módulo", addLabel: "Adicionar módulo", render: (m, patch) => <>
+        <Field label="Nome"><Input autoFocus value={m.name} placeholder="Ex.: Agendamentos" onChange={(e) => patch((x) => { x.name = e.target.value; })} /></Field>
+        <Field label="Descrição"><Textarea rows={3} value={m.description} placeholder="O que este módulo agrupa" onChange={(e) => patch((x) => { x.description = e.target.value; })} /></Field>
+      </> })}
     </div>
   );
 }

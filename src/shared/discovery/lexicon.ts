@@ -41,6 +41,7 @@ export type SignalFlag =
   | "multiLanguage"
   | "highScale"
   | "lowBudget"
+  | "academic"
   | "tightDeadline";
 
 const roleLexicon: Array<[RegExp, string]> = [
@@ -141,7 +142,8 @@ const flagLexicon: Array<[SignalFlag, RegExp]> = [
   ["invoicing", /\bnotas? fisca(l|is)\b|\bfaturamento\b|\bfaturas?\b|\bnf-?e\b/],
   ["multiLanguage", /\bingles\b|\bespanhol\b|\bvarios idiomas\b|\binternacional\b|\bmultilingue\b/],
   ["highScale", /\bmilh(ao|oes) de usuarios\b|\bmilhares de acessos\b|\balta escala\b|\bmuitos acessos simultaneos\b|\bnacional\b/],
-  ["lowBudget", /\bbaixo custo\b|\borcamento (curto|baixo|limitado)\b|\bsem orcamento\b|\bplano gratuito\b|\bcusto zero\b/],
+  ["lowBudget", /\bbaixo custo\b|\borcamento (curto|baixo|limitado)\b|\bsem orcamento\b|\bplanos? gratuitos?\b|\bcusto zero\b|\bsem custo\b|\bsem gastar\b|\bnao (quero|posso|vou) gastar\b|\bde graca\b|\bhospedagem gratuita\b|\bferramentas gratuitas\b/],
+  ["academic", /\btcc\b|\btrabalho de conclusao( de curso)?\b|\bprojeto academico\b|\bmonografia\b|\bbanca (examinadora|avaliadora)?\b|\bprojeto integrador\b|\biniciacao cientifica\b/],
   ["tightDeadline", /\bem (uma|1|duas|2) semanas?\b|\burgente\b|\bprazo curto\b|\bate o fim do mes\b|\bem poucos dias\b/],
 ];
 

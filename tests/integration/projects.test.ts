@@ -44,6 +44,22 @@ describe("projetos", () => {
     expect(tooBig.json.error.details[0].message).toBe("Ideia: Texto longo demais: 100.001 caracteres, o máximo é 100.000.");
   });
 
+  it("cria projeto TCC com custo zero e propaga o perfil", async () => {
+    app = await makeApp();
+    const c = new Client(app);
+    let r = await c.post("/api/projects", { name: "TCC Clínica Escola", idea: "Sistema de agendamento para a clínica escola da faculdade, com lembretes por WhatsApp.", profile: { kind: "academic", zeroCost: true, course: "Sistemas de Informação" } });
+    expect(r.status).toBe(200);
+    let p = r.json.project;
+    expect(p.spec.profile).toMatchObject({ kind: "academic", zeroCost: true, solo: false, course: "Sistemas de Informação" });
+    r = await c.post(`/api/projects/${p.id}/generate/architecture`, { baseRevision: p.revision, mode: "local" });
+    p = r.json.project;
+    expect(p.spec.architecture.deployment).toMatch(/sem cartão de crédito/);
+    const doc = await c.get(`/api/projects/${p.id}/documents/claude`);
+    expect(doc.status).toBe(200);
+    expect(doc.json.document.content).toMatch(/Custo zero é obrigatório/);
+    expect((await c.post("/api/projects", { name: "Inválido", idea: "Uma ideia qualquer com mais de dez letras.", profile: { kind: "outro" } })).status).toBe(400);
+  });
+
   it("controla concorrência por revisão", async () => {
     app = await makeApp();
     const c = new Client(app);

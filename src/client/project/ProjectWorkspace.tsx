@@ -9,6 +9,7 @@ import type { ProjectResponse } from "../lib/types";
 import { statusLabels } from "../../shared/methodology";
 import { Badge, Button, EmptyState, PageSkeleton, ProgressRing, cx } from "../components/ui";
 import { ProjectProvider, useProject } from "./ProjectContext";
+import { AcceptAllButton } from "./AcceptAll";
 
 const Overview = lazy(() => import("./sections/Overview"));
 const Discovery = lazy(() => import("./sections/Discovery"));
@@ -104,7 +105,10 @@ function Shell() {
             <span className="truncate text-sm text-fg-2 lg:hidden">{project.name}</span>
             <span className="hidden text-xs text-fg-3 lg:inline">v{project.revision}</span>
           </div>
-          <SaveIndicator />
+          <div className="flex shrink-0 items-center gap-2">
+            <AcceptAllButton />
+            <SaveIndicator />
+          </div>
         </div>
         {open && (
           <div className="fixed inset-0 z-50 lg:hidden">

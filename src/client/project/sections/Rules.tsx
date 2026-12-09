@@ -2,7 +2,8 @@ import { useState } from "react";
 import { Plus, Trash2, ArrowRight } from "lucide-react";
 import type { BusinessRule, Flow, StateMachine } from "../../../shared/schema";
 import { nextCode } from "../../../shared/ids";
-import { Button, Card, EmptyState, Input, ListEditor, Select, Tabs } from "../../components/ui";
+import { Button, Card, EmptyState, Field, Input, ListEditor, Select, Tabs, cx } from "../../components/ui";
+import { useCreateDialog } from "../../components/CreateDialog";
 import { Markdown } from "../../components/ui/Markdown";
 import { CollectionEditor } from "../../components/CollectionEditor";
 import { useProject } from "../ProjectContext";
@@ -11,11 +12,11 @@ import { GenerateButton, PhaseHeader } from "../common";
 const kindLabels: Record<Flow["kind"], string> = { main: "Principal", alternative: "Alternativo", exception: "Exceção", automation: "Automação", integration: "Integração" };
 const mid = (v: string) => v.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^A-Za-z0-9_]/g, "_") || "estado";
 
-function MachineCard({ m, disabled, set, remove }: { m: StateMachine; disabled: boolean; set: (fn: (x: StateMachine) => void, summary: string) => void; remove: () => void }) {
+function MachineCard({ m, disabled, set, remove, flash }: { m: StateMachine; disabled: boolean; set: (fn: (x: StateMachine) => void, summary: string) => void; remove: () => void; flash?: boolean }) {
   const diagram = ["stateDiagram-v2", `  [*] --> ${mid(m.states[0] ?? "inicio")}`, ...m.transitions.filter((t) => t.from && t.to).map((t) => `  ${mid(t.from)} --> ${mid(t.to)} : ${t.event.replace(/:/g, " ").slice(0, 50) || "evento"}`)].join("\n");
   const stateOptions = m.states.map((s) => ({ value: s, label: s }));
   return (
-    <Card className="space-y-4">
+    <Card id={`item-${m.id}`} className={cx("space-y-4", flash && "ring-2 ring-gold/60")}>
       <div className="flex items-center gap-3">
         <span className="font-mono text-xs text-gold">{m.id}</span>
         <Input value={m.entity} disabled={disabled} aria-label="Entidade" placeholder="Entidade" onChange={(e) => set((x) => { x.entity = e.target.value; }, `Máquina ${m.id}`)} />
@@ -52,6 +53,8 @@ export default function Rules() {
   const { spec, update, readOnly } = useProject();
   const [tab, setTab] = useState<"rules" | "flows" | "states">("rules");
   const featOptions = spec.features.filter((f) => f.status !== "discarded").map((f) => ({ value: f.id, label: `${f.id} ${f.name}` }));
+  const entityNames = spec.dataModel.entities.filter((e) => e.status !== "discarded").map((e) => e.name);
+  const newMachine = useCreateDialog<StateMachine>(() => ({ id: nextCode("SM", spec.stateMachines.map((m) => m.id), 2), entity: "", states: [], transitions: [] }), (m) => update((d) => { d.stateMachines.push(m); }, `Nova máquina de estados: ${m.id}`));
 
   return (
     <div>
@@ -106,15 +109,19 @@ export default function Rules() {
         <div className="space-y-4">
           {!readOnly && (
             <div className="flex justify-end">
-              <Button variant="primary" icon={<Plus className="size-4" />} onClick={() => update((d) => { d.stateMachines.push({ id: nextCode("SM", d.stateMachines.map((m) => m.id), 2), entity: "", states: [], transitions: [] }); }, "Nova máquina de estados")}>Adicionar máquina de estados</Button>
+              <Button variant="primary" icon={<Plus className="size-4" />} onClick={newMachine.start}>Adicionar máquina de estados</Button>
             </div>
           )}
           {!spec.stateMachines.length && <EmptyState title="Nenhuma máquina de estados" description="Use para entidades com ciclo de vida, como pedidos, matrículas ou chamados." />}
           {spec.stateMachines.map((m) => (
-            <MachineCard key={m.id} m={m} disabled={readOnly} set={(fn, s) => update((d) => { const x = d.stateMachines.find((y) => y.id === m.id); if (x) fn(x); }, s)} remove={() => update((d) => { d.stateMachines = d.stateMachines.filter((x) => x.id !== m.id); }, `Removido: ${m.id}`)} />
+            <MachineCard key={m.id} m={m} flash={newMachine.flash === m.id} disabled={readOnly} set={(fn, s) => update((d) => { const x = d.stateMachines.find((y) => y.id === m.id); if (x) fn(x); }, s)} remove={() => update((d) => { d.stateMachines = d.stateMachines.filter((x) => x.id !== m.id); }, `Removido: ${m.id}`)} />
           ))}
         </div>
       )}
+      {newMachine.dialog({ title: "Nova máquina de estados", addLabel: "Adicionar máquina de estados", render: (m, patch) => <>
+        <Field label="Entidade"><Input autoFocus value={m.entity} list="sm-entities" placeholder="Ex.: Pedido" onChange={(e) => patch((x) => { x.entity = e.target.value; })} /><datalist id="sm-entities">{entityNames.map((n) => <option key={n} value={n} />)}</datalist></Field>
+        <Field label="Estados" hint="Na ordem do ciclo de vida. As transições podem ser criadas depois."><ListEditor value={m.states} placeholder="Ex.: aguardando_pagamento" onChange={(v) => patch((x) => { x.states = v; })} /></Field>
+      </> })}
     </div>
   );
 }

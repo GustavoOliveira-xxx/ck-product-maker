@@ -61,3 +61,11 @@ Three.js, Mermaid, o emblema 3D e o SDK da Anthropic carregam apenas quando usad
 ## D15. Testes sem servidor
 
 Os testes de integração rodam o núcleo sobre `fake-indexeddb`. O E2E serve `dist` num subcaminho igual ao do Pages e falha com erro de console, resposta 404 ou requisição externa inesperada.
+
+## D16. Perfil do projeto em vez de um template de TCC
+
+TCC e custo zero são um perfil (`spec.profile`) que vale para qualquer template, e não um template à parte, porque um TCC pode ser de clínica, escola ou finanças. O perfil entra nos sinais da descoberta, nos geradores locais, na auditoria, nos documentos e no contexto enviado à IA. Como os geradores só preenchem campos vazios, mudar o perfil não sobrescreve o que já foi escrito; a visão geral avisa quando a arquitetura cita serviços que costumam ser pagos.
+
+## D17. Aceitar todos com regra única
+
+A regra de quais status podem ser aceitos fica em `src/shared/acceptance.ts` e é usada tanto pelo botão de cada lista quanto pelo botão geral. Conhecimento pendente (tópico a definir) não é confirmado em lote, porque confirmaria um "a definir". A aceitação passa pelo salvamento normal, então gera versão no histórico e pode ser restaurada.

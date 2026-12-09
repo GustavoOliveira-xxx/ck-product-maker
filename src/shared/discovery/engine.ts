@@ -20,6 +20,8 @@ export function knowledgeText(spec: ProjectSpec): string {
 
 export function buildContext(spec: ProjectSpec, templateId: string): DimensionContext {
   const signals = extractSignals(knowledgeText(spec));
+  if (spec.profile.kind === "academic") signals.flags.academic = true;
+  if (spec.profile.zeroCost) signals.flags.lowBudget = true;
   const answers: Record<string, string[]> = {};
   for (const k of spec.knowledge) {
     if (k.status === "discarded" || k.source !== "user") continue;
@@ -166,7 +168,7 @@ const riskRules: RiskRule[] = [
   { key: "tenant-leak", test: (s) => s.flags.multiTenant || s.flags.b2b, description: "Vazamento de dados entre organizações em um ambiente multi-tenant.", impact: "high", likelihood: "medium", mitigation: "Aplicar filtro obrigatório por organização em todas as consultas (ou RLS no banco), testes automatizados de isolamento e revisão de cada endpoint." },
   { key: "minors", test: (s) => s.flags.minors, description: "Tratamento de dados de menores sem consentimento específico de um responsável.", impact: "high", likelihood: "medium", mitigation: "Fluxo de consentimento do responsável, minimização de dados, ausência de publicidade e revisão jurídica (LGPD art. 14)." },
   { key: "health", test: (s) => s.flags.health, description: "Exposição de dados sensíveis de saúde.", impact: "high", likelihood: "medium", mitigation: "Criptografia em repouso, controle de acesso por necessidade, trilha de auditoria de acesso e política de retenção." },
-  { key: "payments", test: (s) => s.flags.payments, description: "Falhas de cobrança, conciliação ou exposição de dados de pagamento.", impact: "high", likelihood: "medium", mitigation: "Usar gateway certificado (sem armazenar cartão), webhooks idempotentes, conciliação diária e logs de transação." },
+  { key: "payments", test: (s) => s.flags.payments && !s.flags.academic, description: "Falhas de cobrança, conciliação ou exposição de dados de pagamento.", impact: "high", likelihood: "medium", mitigation: "Usar gateway certificado (sem armazenar cartão), webhooks idempotentes, conciliação diária e logs de transação." },
   { key: "ai", test: (s) => s.flags.ai, description: "Respostas incorretas da IA, indisponibilidade do provedor ou custos acima do previsto.", impact: "medium", likelihood: "high", mitigation: "Fallback manual, revisão humana em decisões de impacto, limites de uso, cache de respostas e camada de abstração de provedor." },
   { key: "offline", test: (s) => s.flags.offline, description: "Conflitos de sincronização entre dados criados offline.", impact: "medium", likelihood: "high", mitigation: "Definir estratégia de resolução (última escrita, merge por campo ou revisão manual) e identificadores gerados no cliente." },
   { key: "files", test: (s) => s.flags.files, description: "Upload de arquivos maliciosos ou crescimento descontrolado do armazenamento.", impact: "medium", likelihood: "medium", mitigation: "Validar tipo e tamanho no servidor, armazenar fora do banco principal, URLs assinadas e política de retenção." },
@@ -176,6 +178,9 @@ const riskRules: RiskRule[] = [
   { key: "scale", test: (s) => s.flags.highScale, description: "Degradação de desempenho com o crescimento do número de usuários.", impact: "medium", likelihood: "medium", mitigation: "Metas de desempenho, índices adequados, cache, filas para tarefas pesadas e testes de carga antes de campanhas." },
   { key: "deadline", test: (s) => s.flags.tightDeadline, description: "Prazo curto pode levar a um MVP grande demais e com baixa qualidade.", impact: "high", likelihood: "high", mitigation: "Reduzir o MVP às funcionalidades P0, congelar o escopo e manter testes dos fluxos críticos." },
   { key: "integrations", test: (s) => s.integrations.length >= 3, description: "Dependência de muitas integrações externas no início do projeto.", impact: "medium", likelihood: "medium", mitigation: "Priorizar integrações essenciais para o MVP, isolar cada integração atrás de um adaptador e prever modo de falha." },
+  { key: "payments-demo", test: (s) => s.flags.payments && s.flags.academic, description: "Cobrança real não faz sentido num TCC e expõe dados de pagamento sem necessidade.", impact: "medium", likelihood: "medium", mitigation: "Simular o pagamento ou usar o modo de teste (sandbox) de um gateway. Nenhuma cobrança real e nenhum dado de cartão armazenado." },
+  { key: "free-tier", test: (s) => s.flags.lowBudget, description: "Limites dos planos gratuitos: servidor que hiberna sem uso, cota de banco e de requisições podem atrapalhar a demonstração.", impact: "medium", likelihood: "high", mitigation: "Acordar o servidor alguns minutos antes da apresentação, manter poucos dados de demonstração, conhecer os limites de cada serviço e gravar um vídeo da demo como plano B." },
+  { key: "academic-scope", test: (s) => s.flags.academic, description: "Escopo maior do que cabe no prazo do TCC e no tamanho da equipe.", impact: "high", likelihood: "high", mitigation: "Fechar o MVP com o orientador, priorizar o que será demonstrado à banca e registrar o restante como trabalhos futuros." },
   { key: "invoicing", test: (s) => s.flags.invoicing, description: "Complexidade fiscal e regras que variam por município ou estado.", impact: "high", likelihood: "medium", mitigation: "Usar provedor especializado de emissão fiscal e validar regras com contador." },
 ];
 

@@ -70,6 +70,7 @@ try {
     if (await c.count()) await c.click();
   };
   let projectUrl = "";
+  let tccUrl = "";
 
   await step("abre direto no painel, sem login", async () => {
     await page.goto(base);
@@ -107,8 +108,24 @@ try {
   });
 
   await step("aprovação de funcionalidade", async () => {
-    await page.getByRole("button", { name: "Aprovar" }).first().click();
+    await page.getByRole("button", { name: "Aprovar", exact: true }).first().click();
     await page.getByText("Salvo").first().waitFor({ timeout: 10000 });
+  });
+
+  await step("cria funcionalidades em modal, sem rolar a página", async () => {
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.getByRole("button", { name: "Adicionar funcionalidade" }).first().click();
+    const dialog = page.getByRole("dialog");
+    await dialog.waitFor();
+    await dialog.getByLabel("Nome", { exact: true }).fill("Emitir boletim escolar");
+    await dialog.getByRole("button", { name: "Salvar e criar outro" }).click();
+    await page.waitForFunction(() => { const d = document.querySelector('[role="dialog"]'); const i = d?.querySelector("input:not([type=checkbox])"); return d && i && i.value !== "Emitir boletim escolar"; }, null, { timeout: 10000 });
+    await dialog.getByLabel("Nome", { exact: true }).fill("Exportar histórico do aluno");
+    await shot("05-modal");
+    await dialog.getByRole("button", { name: "Adicionar funcionalidade" }).click();
+    await dialog.waitFor({ state: "detached", timeout: 10000 });
+    await page.getByText("Emitir boletim escolar").first().waitFor({ timeout: 10000 });
+    await page.getByText("Exportar histórico do aluno").first().waitFor({ timeout: 10000 });
   });
 
   for (const [path, label, check, tab] of [["arquitetura", "Propor arquitetura", /Monólito modular/], ["modelagem", "Propor modelo", /ENT-\d+/], ["ux", "Propor telas e diretrizes", /TEL-\d+/], ["regras", "Propor fluxos e regras", /FL-\d+/, "Fluxos"], ["planejamento", "Gerar roadmap", /EP-\d+/]]) {
@@ -162,6 +179,45 @@ try {
     await shot("08-history");
   });
 
+  await step("aceitar todos de uma vez", async () => {
+    const open = page.getByRole("button", { name: /^Aceitar todos/ });
+    await open.waitFor({ timeout: 10000 });
+    await open.click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByText("Funcionalidades").waitFor();
+    await shot("06-aceitar-todos");
+    await dialog.getByRole("button", { name: /^Aceitar \d+/ }).click();
+    await open.waitFor({ state: "detached", timeout: 10000 });
+    await page.goto(`${projectUrl}/funcionalidades`);
+    await page.getByText("Emitir boletim escolar").first().waitFor({ timeout: 10000 });
+    expect(!(await page.getByRole("button", { name: /^Aprovar todos/ }).count()), "ainda há funcionalidades pendentes");
+  });
+
+  await step("projeto TCC com custo zero", async () => {
+    await page.goto(at("/novo"));
+    await page.getByPlaceholder(/Agenda Clínica/).fill("TCC Biblioteca");
+    await page.getByPlaceholder(/pequenas clínicas/).fill("Meu TCC: sistema para a biblioteca da faculdade controlar empréstimos e avisar atrasos por e-mail.");
+    await page.getByRole("button", { name: /Usar o modo TCC/ }).click();
+    expect(await page.getByRole("checkbox", { name: /Custo zero/ }).isChecked(), "custo zero deveria vir marcado no TCC");
+    await page.getByLabel("Curso").fill("Sistemas de Informação");
+    for (let i = 0; i < 3; i++) await page.getByRole("button", { name: /Avançar/ }).click();
+    await page.getByText(/TCC \/ acadêmico, custo zero/).waitFor();
+    await page.getByRole("button", { name: /Criar e iniciar descoberta/ }).click();
+    await page.waitForURL(/\/descoberta$/, { timeout: 15000 });
+    const url = page.url().replace(/\/descoberta$/, "");
+    tccUrl = url;
+    await page.goto(`${url}/arquitetura`);
+    await page.getByRole("button", { name: "Propor arquitetura" }).click();
+    await confirmIfAsked();
+    await page.getByText(/Itens novos ficam como sugestão/).first().waitFor({ timeout: 10000 });
+    await page.getByRole("tab", { name: /^Stack/ }).click();
+    await page.getByText(/GitHub Pages ou Vercel/).first().waitFor({ timeout: 10000 });
+    await page.goto(url);
+    await page.getByRole("tab", { name: "Tipo de projeto" }).click();
+    await page.getByText(/Custo zero: usar apenas ferramentas/).first().waitFor({ timeout: 10000 });
+    await shot("07-tcc");
+  });
+
   await step("dados persistem após recarregar", async () => {
     await page.goto(at("/projetos"));
     await page.reload();
@@ -174,7 +230,7 @@ try {
     const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Exportar backup" }).click()]);
     expect(/^ck-product-maker-backup-.*\.json$/.test(download.suggestedFilename()), `nome inesperado: ${download.suggestedFilename()}`);
     const body = JSON.parse(readFileSync(await download.path(), "utf8"));
-    expect(body.format === "ck-product-maker/backup" && body.projects.length === 1, "backup sem o projeto");
+    expect(body.format === "ck-product-maker/backup" && body.projects.length === 2, "backup sem os projetos");
     await shot("09-backup");
   });
 
@@ -198,6 +254,11 @@ try {
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     expect(overflow <= 1, `rolagem horizontal de ${overflow}px no celular`);
     await shot("10-mobile");
+    await page.goto(`${tccUrl}/requisitos`);
+    await page.getByRole("button", { name: /^Aceitar \(\d+\)/ }).waitFor({ timeout: 10000 });
+    const overflow2 = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    expect(overflow2 <= 1, `rolagem horizontal de ${overflow2}px no celular com o botão de aceitar`);
+    await shot("11-mobile-aceitar");
     await page.setViewportSize({ width: 1440, height: 900 });
   });
 

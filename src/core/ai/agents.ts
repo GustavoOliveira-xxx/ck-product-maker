@@ -1,3 +1,4 @@
+import { agentRules, profileLines } from "../../shared/academic";
 import { z } from "../../shared/zod-locale";
 import type { AgentRole } from "../../shared/methodology";
 import { agentRoles, requirementPrefixes } from "../../shared/methodology";
@@ -45,6 +46,7 @@ const sl = (n = 40) => z.array(z.string().max(2000)).max(n).catch([]).default([]
 function compactSpec(spec: ProjectSpec, parts: Array<"vision" | "knowledge" | "requirements" | "roles" | "features" | "architecture" | "entities" | "screens" | "constraints" | "identity">): string {
   const out: Record<string, unknown> = {};
   const active = <T extends { status: string }>(l: T[]) => l.filter((x) => x.status !== "discarded");
+  if (profileLines(spec).length) out.profile = { summary: profileLines(spec), rules: agentRules(spec) };
   for (const p of parts) {
     if (p === "vision") out.vision = Object.fromEntries(Object.entries(spec.vision).filter(([, v]) => v));
     if (p === "knowledge") out.knowledge = spec.knowledge.filter((k) => k.status === "confirmed" || k.status === "needs_validation").map((k) => `[${k.dimension}${k.status === "needs_validation" ? ", a validar" : ""}] ${k.statement.slice(0, 400)}`);

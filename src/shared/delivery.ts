@@ -1,3 +1,4 @@
+import { agentRules } from "./academic";
 import type { DocContext } from "./docs/generators";
 import { auditSpec } from "./audit";
 
@@ -39,6 +40,7 @@ function codePrompt(ctx: DocContext, tool: string, instructionFile: string): str
     "7. Não use dados falsos como se fossem persistidos e não deixe botões sem ação.",
     "8. Nunca coloque chaves de API no código ou no frontend.",
     "9. Ao final de cada tarefa: lint, typecheck e testes passando; critérios de aceitação verificados; TASKS.md atualizado.",
+    ...agentRules(spec).map((r, i) => `${10 + i}. ${r}`),
     "",
     `Escopo do MVP: ${mvp.map((f) => `${f.id} ${f.name}`).join("; ") || "ver project/03-product-scope.md"}.`,
     readiness(ctx),

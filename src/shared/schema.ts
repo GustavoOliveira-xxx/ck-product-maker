@@ -483,7 +483,21 @@ export const docOverrideSchema = z.object({
   editedAt: isoDate(),
 });
 
+export const projectKinds = ["product", "academic"] as const;
+
+export const profileSchema = z.object({
+  kind: z.enum(projectKinds).default("product"),
+  zeroCost: z.boolean().default(false),
+  solo: z.boolean().default(false),
+  institution: str(300),
+  course: str(300),
+  advisor: str(300),
+  deadline: str(300),
+  notes: str(20000),
+});
+
 export const projectSpecSchema = z.object({
+  profile: profileSchema.default(profileSchema.parse({})),
   vision: visionSchema.default(visionSchema.parse({})),
   knowledge: z.array(knowledgeItemSchema).max(2000).default([]),
   discovery: discoverySchema.default(discoverySchema.parse({})),
@@ -546,6 +560,7 @@ export type AuditIssue = z.infer<typeof auditIssueSchema>;
 export type Validation = z.infer<typeof validationSchema>;
 export type Delivery = z.infer<typeof deliverySchema>;
 export type ProjectSpec = z.infer<typeof projectSpecSchema>;
+export type ProjectProfile = z.infer<typeof profileSchema>;
 
 export const projectStatuses = ["discovery", "specifying", "awaiting_validation", "completed", "archived"] as const;
 export type ProjectStatus = (typeof projectStatuses)[number];

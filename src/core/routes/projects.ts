@@ -1,6 +1,6 @@
 import { z } from "../../shared/zod-locale";
 import { strToU8, zipSync } from "fflate";
-import { projectStatuses, type ProjectRecord, type ProjectSpec } from "../../shared/schema";
+import { profileSchema, projectStatuses, type ProjectRecord, type ProjectSpec } from "../../shared/schema";
 import { applyTemplate, templateById } from "../../shared/templates";
 import { generateAll, generateDocument, type DocContext } from "../../shared/docs/generators";
 import { documents } from "../../shared/methodology";
@@ -65,12 +65,13 @@ export function projectRoutes(app: Router, ctx: AppContext) {
   });
 
   app.post("/api/projects", async (req) => {
-    const body = parseBody(z.object({ name: z.string().trim().min(2, "Dê um nome ao projeto.").max(120), description: z.string().max(20000).default(""), templateId: z.string().default("blank"), idea: z.string().max(100000).default(""), identityMode: z.enum(["own", "ck", "generated"]).default("own"), libraryIdentityId: z.string().max(60).optional() }), req.body);
+    const body = parseBody(z.object({ name: z.string().trim().min(2, "Dê um nome ao projeto.").max(120), description: z.string().max(20000).default(""), templateId: z.string().default("blank"), idea: z.string().max(100000).default(""), identityMode: z.enum(["own", "ck", "generated"]).default("own"), libraryIdentityId: z.string().max(60).optional(), profile: profileSchema.partial().optional() }), req.body);
     if (!templateById.has(body.templateId)) throw badRequest("Template desconhecido.");
     let spec = applyTemplate(body.templateId);
     spec.vision.name = body.name;
     if (body.description) spec.vision.context = body.description;
     spec.identity.mode = body.identityMode;
+    if (body.profile) spec.profile = profileSchema.parse(body.profile);
     if (body.identityMode === "ck") spec.identity = { ...ckIdentity(), characters: [], logoAssetIds: [], referenceAssetIds: [], libraryId: "", approved: false };
     if (body.libraryIdentityId) {
       const row = await ctx.db.table<{ identity: unknown }>("identities").get(body.libraryIdentityId);

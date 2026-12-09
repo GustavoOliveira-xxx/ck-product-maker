@@ -260,6 +260,7 @@ export const dimensions: Dimension[] = [
     weight: 2,
     required: false,
     visionField: "businessModel",
+    applies: (ctx) => !ctx.signals.flags.academic,
     ask: (ctx) => ({
       text: ctx.signals.flags.subscription
         ? "Você mencionou assinatura ou licenciamento. Como será a cobrança: por organização, por usuário ou por plano com limites? Haverá período de teste?"
@@ -277,7 +278,11 @@ export const dimensions: Dimension[] = [
     weight: 2,
     required: true,
     applies: (ctx) => ctx.signals.flags.payments || hasTemplate(ctx, "finance", "services"),
-    ask: () => ({
+    ask: (ctx) => ctx.signals.flags.academic ? ({
+      text: "Num TCC o pagamento costuma ser só demonstrado. Prefere simular o pagamento, usar o modo de teste (sandbox) de um gateway ou deixar pagamentos fora do escopo?",
+      context: "No modo de teste nenhuma cobrança é real e não há custo. Simular é o caminho mais simples para a apresentação à banca.",
+      options: ["Simular o pagamento", "Modo de teste (sandbox) de um gateway", "Fora do escopo"],
+    }) : ({
       text: "Haverá pagamentos dentro do produto? Quais meios (Pix, cartão, boleto) e quem processa: um gateway de pagamento ou o próprio negócio?",
       context: "Pagamentos exigem integração com gateway, conciliação, estornos e cuidados de segurança. Nunca armazenamos dados de cartão diretamente.",
       options: ["Pix e cartão via gateway", "Somente registro manual de pagamentos", "Não haverá pagamentos"],
@@ -475,7 +480,11 @@ export const dimensions: Dimension[] = [
     group: "quality",
     weight: 1,
     required: true,
-    ask: (ctx) => ({
+    ask: (ctx) => ctx.signals.flags.academic ? ({
+      text: "Quantas pessoas vão usar o sistema nos testes e na apresentação? Haverá uso real depois da banca, por exemplo numa instituição parceira?",
+      context: "Num TCC a escala é de demonstração. Isso mantém tudo dentro dos planos gratuitos e evita cache, filas e réplicas desnecessários.",
+      options: ["Só a banca e colegas (até 30)", "Uma turma ou setor (até 200)", "Uso real numa instituição parceira", "Ainda não sei"],
+    }) : ({
       text: ctx.signals.flags.b2b
         ? `Quantas ${orgPlural(ctx.signals.organizations[0] ?? "Organização")} e quantos usuários você espera no primeiro ano? Qual o pico de uso simultâneo?`
         : "Quantos usuários você espera no primeiro ano e qual o pico de uso simultâneo?",
@@ -503,7 +512,11 @@ export const dimensions: Dimension[] = [
     group: "business",
     weight: 1,
     required: true,
-    ask: () => ({
+    ask: (ctx) => ctx.signals.flags.academic ? ({
+      text: "Qual o prazo de entrega e a data da banca? Você faz sozinho ou em grupo? O orientador ou o curso exigem alguma tecnologia, metodologia ou artefato (diagramas UML, casos de uso, artigo)?",
+      context: "Prazo, equipe e exigências do curso delimitam o MVP e os documentos que precisam sair junto com o sistema.",
+      options: ["Entrega em um semestre", "Faço sozinho", "Em grupo", "Orientador exige diagramas UML"],
+    }) : ({
       text: "Existem restrições de prazo, orçamento ou equipe? Há alguma regra legal, contratual ou técnica que o produto precisa respeitar?",
       context: "Restrições delimitam o MVP e algumas decisões de arquitetura.",
       options: ["Prazo curto para o MVP", "Orçamento de infraestrutura limitado", "Sem restrições relevantes"],
@@ -515,7 +528,11 @@ export const dimensions: Dimension[] = [
     group: "platform",
     weight: 1,
     required: false,
-    ask: () => ({
+    ask: (ctx) => ctx.signals.flags.lowBudget ? ({
+      text: "Existem tecnologias obrigatórias ou que você já domina (aprendidas no curso, por exemplo)? A recomendação usa só ferramentas e hospedagens gratuitas, sem cartão de crédito.",
+      context: "Tecnologias obrigatórias são respeitadas. As demais são escolhidas entre opções gratuitas e de código aberto.",
+      options: ["Sem preferência, só ferramentas gratuitas", "Tecnologias que aprendi no curso", "PostgreSQL", "Hospedagem gratuita"],
+    }) : ({
       text: "Existem tecnologias obrigatórias ou preferidas (linguagem, framework, banco de dados, hospedagem)? Se não houver, o Product Maker recomendará uma stack de acordo com as necessidades.",
       context: "Tecnologias obrigatórias são respeitadas na arquitetura. As demais serão recomendadas com justificativa.",
       options: ["Sem preferência, recomende", "TypeScript em todo o projeto", "PostgreSQL", "Hospedagem com plano gratuito"],

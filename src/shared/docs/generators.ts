@@ -1,3 +1,4 @@
+import { agentRules as profileRules, profileConstraints, profileLines } from "../academic";
 import type { Character, Color, Entity, Feature, ProjectSpec, Requirement } from "../schema";
 import { documents, FRAMEWORK_NAME, statusLabels } from "../methodology";
 import { dimensionById } from "../discovery/dimensions";
@@ -64,6 +65,7 @@ export function visionDoc(ctx: DocContext): string {
     header(ctx, "Visão do projeto", "Documento da fase 01 (Concepção). Define o que será construído, para quem e por quê."),
     "## 1. Resumo",
     text(v.solution ? `**${v.name || ctx.project.name}** é ${v.productType ? `um(a) ${v.productType.toLowerCase()} que` : "um produto que"} ${v.solution.charAt(0).toLowerCase()}${v.solution.slice(1)}` : ""),
+    profileLines(spec).length ? `**Perfil do projeto**\n\n${bullets(profileLines(spec))}` : "",
     "## 2. Problema",
     text(v.problem),
     "## 3. Solução proposta",
@@ -152,7 +154,7 @@ export function requirementsDoc(ctx: DocContext): string {
       ? spec.useCases.map((u) => join(`### ${u.id}: ${u.name}`, `**Ator:** ${text(u.actor)}`, `**Pré-condições:**\n${bullets(u.preconditions)}`, `**Fluxo principal:**\n${numbered(u.mainFlow)}`, `**Fluxos alternativos:**\n${bullets(u.alternativeFlows)}`, `**Pós-condições:**\n${bullets(u.postconditions)}`, u.requirementIds.length ? `**Requisitos:** ${u.requirementIds.join(", ")}` : "").trim()).join("\n\n")
       : NONE,
     `## ${groups.length + 5}. Restrições gerais`,
-    bullets(spec.constraints),
+    bullets([...profileConstraints(spec.profile), ...spec.constraints]),
     `## ${groups.length + 6}. Dependências`,
     bullets(spec.dependencies),
     `## ${groups.length + 7}. Rastreabilidade`,
@@ -619,8 +621,9 @@ export function identityPromptDoc(ctx: DocContext): string {
   );
 }
 
-function agentRules(): string[] {
+function agentRules(spec?: ProjectSpec): string[] {
   return [
+    ...(spec ? profileRules(spec) : []),
     "Leia a documentação em `project/` e `identity/` antes de escrever código. Comece por README.md.",
     "Não invente requisitos. Se algo não estiver especificado, pare e pergunte ou registre a dúvida.",
     "Não ignore a documentação nem substitua decisões com status Aprovado sem autorização explícita.",
@@ -643,7 +646,7 @@ export function claudeDoc(ctx: DocContext): string {
     "## Produto",
     `${spec.vision.name || ctx.project.name}: ${text(spec.vision.solution, "ver project/01-project-vision.md")}`,
     "## Regras inegociáveis",
-    bullets(agentRules()),
+    bullets(agentRules(spec)),
     "## Onde está cada coisa",
     table(["Assunto", "Documento"], documents.filter((d) => d.group === "project" || d.group === "identity").map((d) => [d.title, `\`${d.path}\``])),
     "## Stack",
@@ -664,7 +667,7 @@ export function agentsDoc(ctx: DocContext): string {
     `- Tipo: ${ctx.spec.vision.productType || "-"}`,
     `- Arquitetura: ${ctx.spec.architecture.style || "ver project/04-architecture.md"}`,
     "## Regras",
-    bullets(agentRules()),
+    bullets(agentRules(ctx.spec)),
     "## Ordem de leitura",
     numbered(["README.md", "project/01-project-vision.md", "project/02-requirements.md", "project/03-product-scope.md", "project/04-architecture.md e 05-technology-stack.md", "project/06-data-model.md", "project/07-ux-ui-specification.md e identity/", "project/08-business-rules-and-flows.md", "ai-agents/TASKS.md"]),
     "## Convenções",
@@ -751,7 +754,7 @@ export function devPromptDoc(ctx: DocContext): string {
       "- Cada tarefa termina com testes passando e critérios de aceitação verificados.",
       "",
       "REGRAS",
-      ...agentRules().map((r) => `- ${r.replace(/`/g, "")}`),
+      ...agentRules(spec).map((r) => `- ${r.replace(/`/g, "")}`),
       ...(extra ? ["", "INSTRUÇÕES ADICIONAIS", extra] : []),
     ].join("\n")),
   );

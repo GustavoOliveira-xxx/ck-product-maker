@@ -12,6 +12,8 @@ import { CollectionEditor } from "../../components/CollectionEditor";
 import { useProject } from "../ProjectContext";
 import { PhaseHeader, TextBlock } from "../common";
 import { phaseToPath } from "../ProjectWorkspace";
+import { ProfileEditor } from "../ProfileEditor";
+import { kindLabels } from "../../../shared/academic";
 
 const PhaseOrbit3D = lazy(() => import("../../components/brand/PhaseOrbit3D"));
 
@@ -31,7 +33,7 @@ export default function Overview() {
   const { project, spec, phases: progress, update, readOnly, setProject } = useProject();
   const { settings, reducedMotion, toast } = useApp();
   const navigate = useNavigate();
-  const [tab, setTab] = useState<"vision" | "decisions" | "risks" | "contradictions" | "constraints">("vision");
+  const [tab, setTab] = useState<"vision" | "profile" | "decisions" | "risks" | "contradictions" | "constraints">("vision");
   const [meta, setMeta] = useState<{ name: string; description: string } | null>(null);
   const current = phases.find((p) => p.id === project.phase);
   const orbit = phases.map((p) => ({ id: p.id, number: p.number, title: p.title, value: progress.find((x) => x.id === p.id)?.value ?? 0 }));
@@ -58,6 +60,7 @@ export default function Overview() {
             </div>
             <p className="mt-1 text-xs text-fg-3">{current?.goal}</p>
             <div className="mt-3 flex flex-wrap gap-2">
+              {(spec.profile.kind === "academic" || spec.profile.zeroCost) && <Badge tone="info">{spec.profile.kind === "academic" ? kindLabels.academic : kindLabels.product}{spec.profile.zeroCost ? ", custo zero" : ""}</Badge>}
               {openContr > 0 && <Badge tone="critical">{openContr} contradição(ões) aberta(s)</Badge>}
               {openRisks > 0 && <Badge tone="high">{openRisks} risco(s) aberto(s)</Badge>}
               <Badge>{project.pendingCount} pendência(s)</Badge>
@@ -82,7 +85,7 @@ export default function Overview() {
         </div>
       </div>
 
-      <Tabs className="mb-4" value={tab} onChange={setTab} tabs={[{ id: "vision", label: "Visão do produto" }, { id: "decisions", label: "Decisões", count: spec.decisions.length }, { id: "risks", label: "Riscos", count: openRisks }, { id: "contradictions", label: "Contradições", count: openContr }, { id: "constraints", label: "Restrições e dependências" }]} />
+      <Tabs className="mb-4" value={tab} onChange={setTab} tabs={[{ id: "vision", label: "Visão do produto" }, { id: "profile", label: "Tipo de projeto" }, { id: "decisions", label: "Decisões", count: spec.decisions.length }, { id: "risks", label: "Riscos", count: openRisks }, { id: "contradictions", label: "Contradições", count: openContr }, { id: "constraints", label: "Restrições e dependências" }]} />
 
       {tab === "vision" && (
         <Card>
@@ -161,6 +164,8 @@ export default function Overview() {
           ]}
         />
       )}
+
+      {tab === "profile" && <ProfileEditor />}
 
       {tab === "constraints" && (
         <div className="grid gap-6 md:grid-cols-2">

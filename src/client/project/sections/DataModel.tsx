@@ -3,7 +3,8 @@ import { Plus, Trash2, KeyRound } from "lucide-react";
 import type { Attribute, Entity, Relationship } from "../../../shared/schema";
 import { nextCode } from "../../../shared/ids";
 import { ddl, erMermaid } from "../../../shared/docs/generators";
-import { Button, Card, CopyButton, EmptyState, Input, Select, Tabs, cx } from "../../components/ui";
+import { Button, Card, CopyButton, EmptyState, Field, Input, Select, Tabs, cx } from "../../components/ui";
+import { useCreateDialog } from "../../components/CreateDialog";
 import { Markdown } from "../../components/ui/Markdown";
 import { CollectionEditor } from "../../components/CollectionEditor";
 import { useProject } from "../ProjectContext";
@@ -52,6 +53,7 @@ export default function DataModel() {
   const er = useMemo(() => erMermaid(spec), [spec]);
   const sql = useMemo(() => ddl(spec), [spec]);
   const name = (id: string) => dm.entities.find((e) => e.id === id)?.name ?? id;
+  const newRel = useCreateDialog<Relationship>(() => ({ id: nextCode("REL", dm.relationships.map((r) => r.id), 2), from: entOptions[0]?.value ?? "", to: entOptions[1]?.value ?? entOptions[0]?.value ?? "", cardinality: "1:N", description: "", onDelete: "restrict" }), (r) => update((d) => { d.dataModel.relationships.push(r); }, `Novo relacionamento: ${r.id}`));
 
   return (
     <div>
@@ -87,14 +89,14 @@ export default function DataModel() {
         <div className="space-y-2">
           {!readOnly && (
             <div className="flex justify-end">
-              <Button variant="primary" disabled={entOptions.length < 1} icon={<Plus className="size-4" />} onClick={() => update((d) => { d.dataModel.relationships.push({ id: nextCode("REL", d.dataModel.relationships.map((r) => r.id), 2), from: entOptions[0].value, to: entOptions[1]?.value ?? entOptions[0].value, cardinality: "1:N", description: "", onDelete: "restrict" }); }, "Novo relacionamento")}>Adicionar relacionamento</Button>
+              <Button variant="primary" disabled={entOptions.length < 1} icon={<Plus className="size-4" />} onClick={newRel.start}>Adicionar relacionamento</Button>
             </div>
           )}
           {!dm.relationships.length ? <EmptyState title="Nenhum relacionamento" description="Relacione as entidades para gerar o diagrama e as chaves estrangeiras." /> : dm.relationships.map((r) => {
             const set = (patch: Partial<Relationship>) => update((d) => { const x = d.dataModel.relationships.find((y) => y.id === r.id); if (x) Object.assign(x, patch); }, `Relacionamento ${r.id}`);
             const broken = !entOptions.some((e) => e.value === r.from) || !entOptions.some((e) => e.value === r.to);
             return (
-              <Card key={r.id} className={cx("grid items-center gap-2 p-3 md:grid-cols-[70px_1fr_110px_1fr_140px_1.4fr_auto]", broken && "ring-1 ring-warn/40")}>
+              <Card key={r.id} id={`item-${r.id}`} className={cx("grid items-center gap-2 p-3 md:grid-cols-[70px_1fr_110px_1fr_140px_1.4fr_auto]", broken && "ring-1 ring-warn/40", newRel.flash === r.id && "ring-2 ring-gold/60")}>
                 <span className="font-mono text-xs text-gold">{r.id}</span>
                 <Select value={r.from} disabled={readOnly} aria-label="Entidade de origem" onChange={(e) => set({ from: e.target.value })} options={entOptions.some((e) => e.value === r.from) ? entOptions : [{ value: r.from, label: `${name(r.from)} (indisponível)` }, ...entOptions]} />
                 <Select value={r.cardinality} disabled={readOnly} aria-label="Cardinalidade" onChange={(e) => set({ cardinality: e.target.value as Relationship["cardinality"] })} options={["1:1", "1:N", "N:1", "N:N"].map((c) => ({ value: c, label: c }))} />
@@ -122,6 +124,13 @@ export default function DataModel() {
           {sql ? <pre className="max-h-[60vh] overflow-auto rounded-xl bg-black/40 p-4 font-mono text-xs leading-relaxed text-fg">{sql}</pre> : <EmptyState title="Sem entidades" />}
         </Card>
       )}
+      {newRel.dialog({ title: "Novo relacionamento", addLabel: "Adicionar relacionamento", render: (r, patch) => <div className="grid gap-4 sm:grid-cols-3">
+        <Field label="Origem"><Select value={r.from} onChange={(e) => patch((x) => { x.from = e.target.value; })} options={entOptions} /></Field>
+        <Field label="Cardinalidade"><Select value={r.cardinality} onChange={(e) => patch((x) => { x.cardinality = e.target.value as Relationship["cardinality"]; })} options={["1:1", "1:N", "N:1", "N:N"].map((c) => ({ value: c, label: c }))} /></Field>
+        <Field label="Destino"><Select value={r.to} onChange={(e) => patch((x) => { x.to = e.target.value; })} options={entOptions} /></Field>
+        <Field label="Ao excluir"><Select value={r.onDelete} onChange={(e) => patch((x) => { x.onDelete = e.target.value as Relationship["onDelete"]; })} options={[{ value: "restrict", label: "Restringir" }, { value: "cascade", label: "Cascata" }, { value: "set_null", label: "Anular" }, { value: "no_action", label: "Nenhuma ação" }]} /></Field>
+        <Field label="Descrição" className="sm:col-span-2"><Input value={r.description} placeholder="Ex.: um cliente tem vários pedidos" onChange={(e) => patch((x) => { x.description = e.target.value; })} /></Field>
+      </div> })}
     </div>
   );
 }

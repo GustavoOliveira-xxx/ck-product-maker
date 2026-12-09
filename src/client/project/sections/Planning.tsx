@@ -6,6 +6,7 @@ import { nextCode } from "../../../shared/ids";
 import { findDependencyCycles, topoOrder } from "../../../shared/engineering";
 import { Badge, Button, Card, Field, Input, ListEditor, ProgressBar, Select, Stat, Tabs, Textarea, cx } from "../../components/ui";
 import { PriorityBadge } from "../../components/CollectionEditor";
+import { useCreateDialog } from "../../components/CreateDialog";
 import { useProject } from "../ProjectContext";
 import { GenerateButton, PhaseHeader, TextBlock } from "../common";
 
@@ -35,6 +36,8 @@ export default function Planning() {
   const epicSet = (id: string) => (fn: (e: Epic) => void, summary: string) => update((d) => { const e = d.roadmap.epics.find((x) => x.id === id); if (e) fn(e); }, summary);
   const storySet = (eid: string, sid: string) => (fn: (s: Story) => void, summary: string) => epicSet(eid)((e) => { const s = e.stories.find((x) => x.id === sid); if (s) fn(s); }, summary);
   const taskSet = (eid: string, sid: string, tid: string) => (fn: (t: Task) => void, summary: string) => storySet(eid, sid)((s) => { const t = s.tasks.find((x) => x.id === tid); if (t) fn(t); }, summary);
+  const moduleOptions = [{ value: "", label: "Transversal" }, ...spec.modules.map((m) => ({ value: m.id, label: m.name }))];
+  const newEpic = useCreateDialog<Epic>(() => ({ id: nextCode("EP", rm.epics.map((e) => e.id), 2), name: "", goal: "", moduleId: "", order: rm.epics.length, stories: [] }), (e) => { update((d) => { d.roadmap.epics.push({ ...e, name: e.name.trim() || "Novo épico", order: d.roadmap.epics.length }); }, `Novo épico: ${e.id}`); setOpen((s) => new Set(s).add(e.id)); });
   const move = (id: string, dir: -1 | 1) => update((d) => {
     const list = [...d.roadmap.epics].sort((a, b) => a.order - b.order);
     const i = list.findIndex((e) => e.id === id);
@@ -64,7 +67,7 @@ export default function Planning() {
         <div className="space-y-3">
           {!readOnly && (
             <div className="flex justify-end">
-              <Button variant="primary" icon={<Plus className="size-4" />} onClick={() => update((d) => { const id = nextCode("EP", d.roadmap.epics.map((e) => e.id), 2); d.roadmap.epics.push({ id, name: "Novo épico", goal: "", moduleId: "", order: d.roadmap.epics.length, stories: [] }); }, "Novo épico")}>Adicionar épico</Button>
+              <Button variant="primary" icon={<Plus className="size-4" />} onClick={newEpic.start}>Adicionar épico</Button>
             </div>
           )}
           {!epics.length && <Card className="text-center text-sm text-fg-3">Nenhum épico. Gere o roadmap ou crie manualmente.</Card>}
@@ -72,7 +75,7 @@ export default function Planning() {
             const isOpen = open.has(e.id);
             const et = e.stories.flatMap((s) => s.tasks);
             return (
-              <Card key={e.id} className="p-0">
+              <Card key={e.id} id={`item-${e.id}`} className={cx("p-0", newEpic.flash === e.id && "ring-2 ring-gold/60")}>
                 <div className="flex items-center gap-3 px-4 py-3">
                   <button onClick={() => toggle(e.id)} className="flex min-w-0 flex-1 items-center gap-3 text-left" aria-expanded={isOpen}>
                     <ChevronDown className={cx("size-4 shrink-0 text-fg-3 transition", isOpen && "rotate-180")} />
@@ -186,6 +189,11 @@ export default function Planning() {
           </div>
         </div>
       )}
+      {newEpic.dialog({ title: "Novo épico", addLabel: "Adicionar épico", render: (e, patch) => <>
+        <Field label="Nome"><Input autoFocus value={e.name} placeholder="Ex.: Cadastro e login" onChange={(ev) => patch((x) => { x.name = ev.target.value; })} /></Field>
+        <Field label="Objetivo"><Textarea rows={3} value={e.goal} placeholder="O que fica pronto ao final deste épico" onChange={(ev) => patch((x) => { x.goal = ev.target.value; })} /></Field>
+        {spec.modules.length > 0 && <Field label="Módulo"><Select value={e.moduleId} onChange={(ev) => patch((x) => { x.moduleId = ev.target.value; })} options={moduleOptions} /></Field>}
+      </> })}
     </div>
   );
 }

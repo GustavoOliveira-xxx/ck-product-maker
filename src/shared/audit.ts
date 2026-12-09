@@ -1,3 +1,4 @@
+import { paidServices } from "./academic";
 import type { AuditIssue, ProjectSpec, Severity } from "./schema";
 import { nowIso } from "./ids";
 import { buildContext, dimensionProgress } from "./discovery/engine";
@@ -21,6 +22,10 @@ export function auditSpec(spec: ProjectSpec, templateId: string): AuditResult {
     issues.push({ id: `AUD-${String(n).padStart(3, "0")}`, severity, category, message, section, target, suggestion });
   };
   const v = spec.vision;
+  if (spec.profile.zeroCost) {
+    const paid = paidServices(spec);
+    if (paid.length) add("high", "Custo zero", `A arquitetura cita serviços que costumam ser pagos: ${paid.join(", ")}.`, "architecture", "", "Troque por opções com plano gratuito sem cartão de crédito ou simule a integração para a demonstração.");
+  }
   const visionFields: Array<[keyof typeof v, string, Severity]> = [
     ["name", "Nome do projeto", "high"],
     ["problem", "Problema a resolver", "critical"],
