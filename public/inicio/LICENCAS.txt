@@ -1,0 +1,16 @@
+Página inicial do CK Product Maker: componentes de terceiros
+
+three.js (r187)
+  Pasta: vendor/three (three.module.js, three.core.js e três complementos de addons)
+  Licença MIT, texto completo em vendor/three/LICENSE.txt
+
+GSAP 3.15.1 e plugins
+  Pasta: vendor/gsap
+  Licença padrão da GSAP, aviso em vendor/gsap/AVISO.txt
+
+Fontes (arquivos do Fontsource, sem alteração)
+  Instrument Serif: SIL Open Font License 1.1, fontes/OFL-Instrument-Serif.txt
+  JetBrains Mono: SIL Open Font License 1.1, fontes/OFL-JetBrains-Mono.txt
+  Manrope: SIL Open Font License 1.1, fontes/OFL-Manrope.txt
+
+Marca CK: os logotipos usados pela página são os mesmos de ../brand, materiais oficiais do CK Group.

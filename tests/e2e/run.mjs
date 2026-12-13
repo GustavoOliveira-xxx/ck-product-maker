@@ -34,7 +34,8 @@ const server = createServer((req, res) => {
 });
 await new Promise((r) => server.listen(0, "127.0.0.1", r));
 const base = `http://127.0.0.1:${server.address().port}${prefix}`;
-const at = (path) => `${base}#${path}`;
+const app = `${base}app.html`;
+const at = (path) => `${app}#${path}`;
 
 const steps = [];
 async function step(name, fn) {
@@ -72,8 +73,17 @@ try {
   let projectUrl = "";
   let tccUrl = "";
 
-  await step("abre direto no painel, sem login", async () => {
+  await step("página inicial leva ao app", async () => {
     await page.goto(base);
+    await page.locator("#heroTitulo").waitFor({ timeout: 15000 });
+    const comecar = page.locator(".hero .btn-roxo");
+    expect((await comecar.getAttribute("href")) === "app.html#/novo", "Começar um projeto deveria abrir app.html#/novo");
+    await page.goto(`${base}#/projetos`);
+    await page.waitForURL(/app\.html#\/projetos$/, { timeout: 10000 });
+  });
+
+  await step("abre direto no painel, sem login", async () => {
+    await page.goto(app);
     await page.getByRole("heading", { name: /Especifique antes de/ }).waitFor({ timeout: 15000 });
     expect(!(await page.getByLabel("Senha").count()), "tela de login não deveria existir");
     await shot("01-dashboard");

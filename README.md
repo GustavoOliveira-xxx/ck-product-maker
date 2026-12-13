@@ -25,7 +25,8 @@ O Product Maker é um site 100% estático. Não existe servidor, banco remoto ne
 - **Dados no navegador.** Projetos, versões, arquivos e preferências ficam no IndexedDB do navegador de quem usa. Cada navegador tem o seu próprio espaço; nada é enviado para o GitHub nem para outro servidor.
 - **Backup é responsabilidade de quem usa.** Limpar os dados do site apaga os projetos. Em Configurações > Perfil e dados há exportação e importação de backup, pedido de armazenamento persistente e a opção de apagar tudo.
 - **Chave de IA própria.** Cada pessoa cadastra a sua chave em Configurações > Inteligência artificial. A chave fica criptografada no IndexedDB com uma chave AES-GCM não exportável do próprio navegador e só é enviada diretamente ao provedor escolhido. Nenhuma chave existe no código, no build ou no repositório, e o backup nunca inclui chaves.
-- **Rotas com `#`.** O app usa rotas no fragmento da URL (`/#/projetos/...`), então atualizar a página ou abrir um link direto funciona sem configuração extra no Pages.
+- **Página inicial e app.** O endereço raiz abre a página inicial (`public/index.html`, com os arquivos em `public/inicio`), estática e copiada para o `dist` sem passar pelo bundler. O app fica em `app.html`.
+- **Rotas com `#`.** O app usa rotas no fragmento da URL (`app.html#/projetos/...`), então atualizar a página ou abrir um link direto funciona sem configuração extra no Pages. Links antigos no formato `/#/projetos/...` são encaminhados para `app.html`.
 
 ## Como rodar localmente
 
@@ -37,7 +38,7 @@ npm install
 npm run dev
 ```
 
-Abre em `http://localhost:5173`. Para conferir o build de produção:
+Abre em `http://localhost:5173` (página inicial); o app fica em `http://localhost:5173/app.html`. Para conferir o build de produção:
 
 ```bash
 npm run build

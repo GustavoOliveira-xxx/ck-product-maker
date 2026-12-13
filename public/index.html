@@ -1,0 +1,463 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script>/* links antigos do app (/#/projetos/...) continuam abrindo o app */(function(){function ir(){if(/^#\//.test(location.hash))location.replace('app.html'+location.hash)}ir();addEventListener('hashchange',ir)})();</script>
+<title>CK Product Maker · Da ideia ao blueprint</title>
+<meta name="description" content="O CK Product Maker transforma uma ideia em um projeto completamente especificado, com descoberta conversacional, 10 fases de engenharia e um pacote de 19 documentos pronto para agentes de IA como o Claude Code.">
+<meta name="theme-color" content="#fbf9fc">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="pt_BR">
+<meta property="og:site_name" content="CK Product Maker">
+<meta property="og:title" content="CK Product Maker · Da ideia ao blueprint">
+<meta property="og:description" content="Conte a sua ideia numa conversa e receba um projeto completamente especificado, em 10 fases, pronto para agentes de IA como o Claude Code.">
+<meta property="og:url" content="https://gustavooliveira-xxx.github.io/ck-product-maker/">
+<meta property="og:image" content="https://gustavooliveira-xxx.github.io/ck-product-maker/inicio/compartilhar.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="CK Product Maker: Da ideia ao blueprint">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="brand/ck-logo.svg" type="image/svg+xml">
+<link rel="icon" type="image/png" sizes="32x32" href="brand/icone-ck-32.png">
+<link rel="apple-touch-icon" href="brand/icone-ck-180.png">
+<link rel="preload" href="inicio/fontes/instrument-serif-latin-400-italic.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="inicio/fontes/instrument-serif-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="inicio/estilo.css">
+<script type="importmap">{"imports":{"three":"./inicio/vendor/three/three.module.js","three/addons/":"./inicio/vendor/three/addons/"}}</script>
+</head>
+<body class="carregando">
+<a class="pular" href="#conteudo">Pular para o conteúdo</a>
+
+<!-- Intro: o compasso traça a primeira circunferência e a faísca acende -->
+<div class="intro" id="intro" aria-hidden="true">
+  <div class="intro-folha">
+    <svg class="intro-traco" viewBox="0 0 400 400">
+      <line class="it-eixo" x1="20" y1="200" x2="380" y2="200"/>
+      <line class="it-eixo" x1="200" y1="20" x2="200" y2="380"/>
+      <circle class="it-circ" cx="200" cy="200" r="132"/>
+      <circle class="it-circ it-circ2" cx="200" cy="200" r="96"/>
+      <path class="it-cota" d="M68 352 L332 352 M68 344 L68 360 M332 344 L332 360"/>
+      <circle class="it-faisca" cx="200" cy="200" r="10"/>
+    </svg>
+    <div class="intro-meta">
+      <span class="intro-num"><b id="introNum">00</b>/10</span>
+      <span class="intro-txt" id="introTxt">Da ideia ao blueprint</span>
+    </div>
+  </div>
+  <div class="intro-cortina c1"></div><div class="intro-cortina c2"></div>
+</div>
+<button class="intro-pular" id="introPular" type="button">Pular introdução</button>
+
+<!-- Cursor de prancheta -->
+<div class="cursor" aria-hidden="true">
+  <i class="cursor-h"></i><i class="cursor-v"></i>
+  <span class="cursor-mira"></span>
+  <span class="cursor-coord" id="cursorCoord">X 0,000 · Y 0,000</span>
+</div>
+
+<canvas class="cena" id="cena" aria-hidden="true"></canvas>
+
+<header class="topo" id="topoNav">
+  <a class="marca" href="#topo" aria-label="CK Product Maker, início">
+    <img src="brand/ck-logo.svg" alt="Logo CK Conscious Knowledge" width="40" height="40">
+    <span class="marca-txt"><b>CK</b> Product Maker</span>
+  </a>
+  <nav class="menu" aria-label="Seções">
+    <a href="#metodo">Método</a>
+    <a href="#descoberta">Descoberta</a>
+    <a href="#geradores">Geradores</a>
+    <a href="#entrega">Entrega</a>
+    <a href="#dados">Seus dados</a>
+  </nav>
+  <a class="btn btn-tinta btn-sm magnetico" id="topoAcao" href="app.html#/novo"><span class="btn-fundo"></span><span class="btn-txt">Começar um projeto</span></a>
+</header>
+
+<main id="conteudo" tabindex="-1">
+
+<!-- HERO -->
+<section class="hero" id="topo" aria-labelledby="heroTitulo">
+  <div class="hero-palco" data-palco="hero" aria-hidden="true">
+    <svg class="cota cota-v" viewBox="0 0 40 400" preserveAspectRatio="none"><path d="M20 6 V394 M10 6 H30 M10 394 H30 M14 18 L20 6 L26 18 M14 382 L20 394 L26 382"/></svg>
+    <span class="cota-rot cota-rot-v">ideia ↕ projeto especificado</span>
+    <svg class="cota cota-h" viewBox="0 0 400 40" preserveAspectRatio="none"><path d="M6 20 H394 M6 10 V30 M394 10 V30 M18 14 L6 20 L18 26 M382 14 L394 20 L382 26"/></svg>
+    <span class="cota-rot cota-rot-h">10 fases · CK Product Engineering Framework</span>
+  </div>
+  <div class="hero-txt">
+    <p class="rotulo hero-rotulo"><span class="ponto"></span>CK Product Maker · Folha 01 de 10</p>
+    <h1 class="hero-titulo" id="heroTitulo"><span class="ht-l">Da ideia</span> <span class="ht-l">ao <em>blueprint.</em></span></h1>
+    <p class="hero-lead">Conte a sua ideia numa conversa. O Product Maker faz as perguntas certas, organiza o conhecimento em 10 fases e entrega um projeto completamente especificado, pronto para agentes de IA como o Claude Code implementarem.</p>
+    <div class="acoes">
+      <a class="btn btn-roxo magnetico" href="app.html#/novo"><span class="btn-fundo"></span><span class="btn-txt">Começar um projeto</span><svg class="btn-seta" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+      <a class="btn btn-linha magnetico" href="app.html#/configuracoes"><span class="btn-fundo"></span><span class="btn-txt">Importar backup</span><svg class="btn-seta" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg></a>
+    </div>
+    <p class="hero-nota">Sem cadastro e sem servidor: seus projetos ficam no seu navegador.</p>
+  </div>
+  <table class="carimbo" aria-label="Carimbo técnico do projeto">
+    <tbody>
+      <tr><th scope="row">Projeto</th><td>sua ideia</td></tr>
+      <tr><th scope="row">Método</th><td>CK PEF · 10 fases</td></tr>
+      <tr><th scope="row">Entrega</th><td>19 documentos</td></tr>
+      <tr><th scope="row">IA</th><td>opcional, com a sua chave</td></tr>
+      <tr><th scope="row">Dados</th><td>no seu navegador</td></tr>
+    </tbody>
+  </table>
+  <p class="hero-rolar rotulo" aria-hidden="true"><span></span>role para montar</p>
+</section>
+
+<div class="fita" aria-hidden="true">
+  <div class="fita-trilho">
+    <span>01 Concepção</span><span>02 Descoberta e requisitos</span><span>03 Escopo e funcionalidades</span><span>04 Arquitetura</span><span>05 Modelagem</span><span>06 Experiência e interface</span><span>07 Regras e fluxos</span><span>08 Planejamento</span><span>09 Validação</span><span>10 Pacote final para IA</span>
+    <span>01 Concepção</span><span>02 Descoberta e requisitos</span><span>03 Escopo e funcionalidades</span><span>04 Arquitetura</span><span>05 Modelagem</span><span>06 Experiência e interface</span><span>07 Regras e fluxos</span><span>08 Planejamento</span><span>09 Validação</span><span>10 Pacote final para IA</span>
+  </div>
+</div>
+
+<!-- MÉTODO: 10 fases fixadas -->
+<section class="fases" id="metodo" aria-labelledby="fasesTitulo">
+  <div class="fases-cab">
+    <p class="rotulo">CK Product Engineering Framework</p>
+    <h2 id="fasesTitulo" class="titulo-sec revela">Dez fases. <em>Uma planta inteira.</em></h2>
+    <p class="sec-lead revela">Da faísca ao pacote final, cada fase acrescenta uma peça ao projeto, com progresso visível. Role e veja o produto ser montado: primeiro em linhas de construção, depois sólido, depois com acabamento.</p>
+  </div>
+  <div class="fases-fixo">
+    <div class="fases-palco" data-palco="fases" aria-hidden="true"></div>
+    <div class="fases-regua" aria-hidden="true">
+      <div class="regua-barra"><i id="reguaFill"></i></div>
+      <ol class="regua-marcas">
+        <li>01</li><li>02</li><li>03</li><li>04</li><li>05</li><li>06</li><li>07</li><li>08</li><li>09</li><li>10</li>
+      </ol>
+    </div>
+    <div class="fase-cartao" id="faseCartao" aria-hidden="true">
+      <p class="fase-num"><span id="faseNum">01</span><small>/10</small></p>
+      <h3 class="fase-titulo" id="faseTitulo">Concepção</h3>
+      <p class="fase-meta" id="faseMeta">Entender a ideia original, o problema e o resultado esperado.</p>
+      <p class="fase-entrega"><span class="rotulo">Entrega</span> <code id="faseEntrega">01-project-vision.md</code></p>
+      <p class="fase-estado rotulo"><span class="fe fe-1">linhas</span><span class="fe fe-2">sólido</span><span class="fe fe-3">acabamento</span></p>
+    </div>
+    <ol class="fases-lista sr-so" id="fasesLista">
+      <li data-entrega="01-project-vision.md"><b>Concepção</b><span>Entender a ideia original, o problema e o resultado esperado.</span></li>
+      <li data-entrega="02-requirements.md"><b>Descoberta e requisitos</b><span>Transformar a ideia em requisitos claros, rastreáveis e validados.</span></li>
+      <li data-entrega="03-product-scope.md"><b>Escopo e funcionalidades</b><span>Organizar o produto em módulos e funcionalidades priorizadas.</span></li>
+      <li data-entrega="04-architecture.md · 05-technology-stack.md"><b>Arquitetura</b><span>Propor uma solução técnica coerente com as necessidades reais.</span></li>
+      <li data-entrega="06-data-model.md"><b>Modelagem</b><span>Definir entidades, relacionamentos e regras de integridade.</span></li>
+      <li data-entrega="07-ux-ui-specification.md"><b>Experiência e interface</b><span>Especificar navegação, telas, estados e comportamentos.</span></li>
+      <li data-entrega="08-business-rules-and-flows.md"><b>Regras e fluxos</b><span>Documentar fluxos, exceções, validações e transições de estado.</span></li>
+      <li data-entrega="09-development-roadmap.md"><b>Planejamento de desenvolvimento</b><span>Transformar a especificação em tarefas executáveis por agentes.</span></li>
+      <li data-entrega="10-validation-report.md"><b>Validação</b><span>Auditar a especificação e eliminar pendências críticas.</span></li>
+      <li data-entrega="CLAUDE.md · AGENTS.md · IMPLEMENTATION_GUIDE.md · TASKS.md"><b>Pacote final para IA</b><span>Consolidar a documentação em um pacote pronto para agentes.</span></li>
+    </ol>
+  </div>
+</section>
+
+<!-- DESCOBERTA CONVERSACIONAL -->
+<section class="descoberta" id="descoberta" aria-labelledby="descTitulo">
+  <div class="sec-cab">
+    <p class="rotulo">Descoberta conversacional</p>
+    <h2 id="descTitulo" class="titulo-sec revela">Cada resposta <em>gera a próxima pergunta.</em></h2>
+    <p class="sec-lead revela">O Product Maker registra o que você diz, aponta lacunas, contradições e riscos e sugere funcionalidades. Respostas livres sempre; as opções são só atalhos. Tópicos podem ser pulados e revisitados.</p>
+  </div>
+  <div class="desc-grade">
+    <div class="chat" aria-label="Exemplo ilustrativo de conversa de descoberta">
+      <div class="chat-barra"><span class="rotulo">Descoberta · exemplo ilustrativo</span><button class="chat-repetir magnetico" type="button" id="chatRepetir">Repetir conversa</button></div>
+      <ol class="chat-lista" id="chatLista">
+        <li class="msg msg-ia" data-passo="0"><span class="msg-quem">Product Maker</span><p>Descreva a ideia do produto com suas palavras. Pode ser incompleta: o que você imagina que ele faz?</p></li>
+        <li class="msg msg-eu" data-passo="1"><span class="msg-quem">Você</span><p>Um aplicativo para ateliês de costura controlarem encomendas e prazos de entrega.</p></li>
+        <li class="msg msg-ia" data-passo="2"><span class="msg-quem">Product Maker</span><p>Você mencionou um aplicativo. Ele precisa ser publicado nas lojas (Android e iOS) ou pode ser um app web instalável (PWA)?</p></li>
+        <li class="msg msg-eu" data-passo="3"><span class="msg-quem">Você</span><p>Pode ser instalável pelo navegador. As costureiras usam no celular.</p></li>
+        <li class="msg msg-ia" data-passo="4"><span class="msg-quem">Product Maker</span><p>O aplicativo precisa funcionar sem internet em algum momento? Se sim, quais ações devem ficar disponíveis offline?</p></li>
+        <li class="msg msg-eu" data-passo="5"><span class="msg-quem">Você</span><p>Não sei ainda. Às vezes a internet do ateliê cai.</p></li>
+      </ol>
+      <div class="chat-digitando" id="chatDigitando" aria-hidden="true"><i></i><i></i><i></i></div>
+    </div>
+    <div class="painel" aria-label="Painel do conhecimento">
+      <p class="painel-tit rotulo">Conhecimento do projeto</p>
+      <div class="painel-col" data-col="confirmado"><h3><span class="st st-ok"></span>Confirmado</h3><ul></ul></div>
+      <div class="painel-col" data-col="sugerido"><h3><span class="st st-ia"></span>Sugerido pela IA</h3><ul></ul></div>
+      <div class="painel-col" data-col="pendente"><h3><span class="st st-pen"></span>Pendente</h3><ul></ul></div>
+      <div class="painel-col" data-col="validar"><h3><span class="st st-val"></span>Exige validação</h3><ul></ul></div>
+      <div class="painel-col" data-col="descartado"><h3><span class="st st-des"></span>Descartado</h3><ul></ul></div>
+      <p class="painel-nota">Nada sugerido é aprovado sozinho. Cada item espera a sua confirmação.</p>
+    </div>
+  </div>
+</section>
+
+<!-- GERADORES -->
+<section class="geradores" id="geradores" aria-labelledby="gerTitulo">
+  <div class="sec-cab">
+    <p class="rotulo">Geradores</p>
+    <h2 id="gerTitulo" class="titulo-sec revela">Geradores que <em>desenham</em> o projeto.</h2>
+    <p class="sec-lead revela">A descoberta consolidada vira peças técnicas que um agente consegue seguir, sem adivinhar.</p>
+  </div>
+  <div class="ger-grade">
+    <article class="ger tilt">
+      <svg class="ger-des" viewBox="0 0 200 120" aria-hidden="true"><rect x="40" y="10" width="120" height="22" rx="3"/><rect x="40" y="49" width="120" height="22" rx="3"/><rect x="40" y="88" width="120" height="22" rx="3"/><path d="M100 32 V49 M100 71 V88"/><path class="d-ouro" d="M170 21 H190 M170 60 H190 M170 99 H190"/></svg>
+      <h3>Arquitetura</h3><p>Stack recomendada com justificativa por camada.</p><span class="ger-arq">04-architecture.md</span>
+    </article>
+    <article class="ger tilt">
+      <svg class="ger-des" viewBox="0 0 200 120" aria-hidden="true"><rect x="12" y="16" width="62" height="44" rx="3"/><path d="M12 30 H74"/><rect x="126" y="16" width="62" height="44" rx="3"/><path d="M126 30 H188"/><rect x="69" y="74" width="62" height="38" rx="3"/><path d="M69 88 H131"/><path class="d-ouro" d="M74 38 H126 M118 32 L126 38 L118 44 M43 60 V93 H69 M157 60 V93 H131"/></svg>
+      <h3>Modelo de dados</h3><p>Entidades, relacionamentos, diagrama ER e SQL inicial.</p><span class="ger-arq">06-data-model.md</span>
+    </article>
+    <article class="ger tilt">
+      <svg class="ger-des" viewBox="0 0 200 120" aria-hidden="true"><rect x="22" y="8" width="56" height="104" rx="9"/><path d="M32 26 H68 M32 38 H58 M32 54 H68 V78 H32 Z M32 92 H68"/><rect x="104" y="18" width="84" height="84" rx="5"/><path d="M104 32 H188 M118 46 H174 M118 58 H160 M118 76 H150 V90 H118 Z"/><path class="d-ouro" d="M78 60 H104"/></svg>
+      <h3>Telas e UX</h3><p>Navegação, telas, estados, interações e acessibilidade.</p><span class="ger-arq">07-ux-ui-specification.md</span>
+    </article>
+    <article class="ger tilt">
+      <svg class="ger-des" viewBox="0 0 200 120" aria-hidden="true"><rect x="10" y="44" width="40" height="32" rx="16"/><path d="M100 30 L124 60 L100 90 L76 60 Z"/><rect x="150" y="12" width="42" height="28" rx="3"/><rect x="150" y="80" width="42" height="28" rx="3"/><path class="d-ouro" d="M50 60 H76 M124 60 H136 V26 H150 M136 60 V94 H150"/></svg>
+      <h3>Fluxos</h3><p>Caminhos principais, exceções e validações.</p><span class="ger-arq">08-business-rules-and-flows.md</span>
+    </article>
+    <article class="ger tilt">
+      <svg class="ger-des" viewBox="0 0 200 120" aria-hidden="true"><circle cx="34" cy="60" r="20"/><circle cx="100" cy="30" r="20"/><circle cx="100" cy="92" r="20"/><circle cx="166" cy="60" r="20"/><circle cx="166" cy="60" r="14"/><path class="d-ouro" d="M52 52 L82 36 M52 68 L82 86 M120 34 L148 52 M120 88 L148 68 M100 50 V72"/></svg>
+      <h3>Máquinas de estado</h3><p>Regras de negócio e transições de estado explícitas.</p><span class="ger-arq">08-business-rules-and-flows.md</span>
+    </article>
+    <article class="ger tilt">
+      <svg class="ger-des" viewBox="0 0 200 120" aria-hidden="true"><rect x="16" y="14" width="22" height="22" rx="4"/><rect x="16" y="49" width="22" height="22" rx="4"/><rect x="16" y="84" width="22" height="22" rx="4"/><path d="M50 25 H180 M50 60 H160 M50 95 H170"/><path class="d-ouro" d="M21 25 L26 30 L34 19 M21 60 L26 65 L34 54 M21 95 L26 100 L34 89"/></svg>
+      <h3>Critérios de aceite</h3><p>Dado, quando, então: o que precisa ser verdade para aprovar.</p><span class="ger-arq">acceptance</span>
+    </article>
+    <article class="ger tilt">
+      <svg class="ger-des" viewBox="0 0 200 120" aria-hidden="true"><path d="M10 20 H190 M10 110 H190"/><rect x="14" y="30" width="80" height="14" rx="3"/><rect x="60" y="54" width="70" height="14" rx="3"/><rect x="104" y="78" width="80" height="14" rx="3"/><path class="d-ouro" d="M94 37 H102 V54 M130 61 H140 V78"/></svg>
+      <h3>Roadmap</h3><p>Épicos, histórias e tarefas na ordem de implementação.</p><span class="ger-arq">09-development-roadmap.md</span>
+    </article>
+    <article class="ger tilt">
+      <svg class="ger-des" viewBox="0 0 200 120" aria-hidden="true"><path d="M40 100 A60 60 0 0 1 160 100"/><path d="M52 100 A48 48 0 0 1 148 100"/><path d="M100 40 V48 M44 72 L51 76 M156 72 L149 76"/><path class="d-ouro" d="M100 100 L136 64"/><circle cx="100" cy="100" r="5"/></svg>
+      <h3>Auditoria de prontidão</h3><p>Pendências críticas antes de entregar o projeto aos agentes.</p><span class="ger-arq">10-validation-report.md</span>
+    </article>
+  </div>
+</section>
+
+<!-- IDENTITY STUDIO -->
+<section class="identidade" id="identidade" aria-labelledby="idTitulo">
+  <div class="id-grade">
+    <div class="id-txt">
+      <p class="rotulo">Identity Studio</p>
+      <h2 id="idTitulo" class="titulo-sec revela">A identidade <em>também</em> entra na planta.</h2>
+      <p class="sec-lead revela">Use a sua identidade, a identidade CK ou uma proposta gerada. Paleta, tipografia, estilo e regras com pré-visualização ao vivo e verificação de contraste WCAG. Envie logotipos e referências e monte fichas técnicas de personagens e mascotes.</p>
+      <p class="id-obs">O Product Maker não gera imagens: ele produz briefings e prompts para ferramentas especializadas.</p>
+    </div>
+    <div class="id-studio">
+      <div class="id-paleta" role="group" aria-label="Escolha a cor do texto e do fundo">
+        <p class="rotulo">Texto</p>
+        <div class="sw-linha" id="swTexto"></div>
+        <p class="rotulo">Fundo</p>
+        <div class="sw-linha" id="swFundo"></div>
+      </div>
+      <div class="id-previa" id="idPrevia">
+        <p class="idp-rot">Pré-visualização ao vivo</p>
+        <p class="idp-tit">Aa <em>Instrument</em></p>
+        <p class="idp-txt">Texto de interface em Manrope, rótulos em JetBrains Mono.</p>
+        <span class="idp-btn">Botão</span>
+      </div>
+      <div class="id-contraste" aria-live="polite">
+        <p class="rotulo">Contraste WCAG</p>
+        <p class="idc-razao"><b id="idRazao">0,00</b>:1</p>
+        <p class="idc-selos"><span id="seloAA">AA</span><span id="seloAAA">AAA</span><span id="seloG">AA texto grande</span></p>
+      </div>
+      <div class="id-ficha">
+        <img src="brand/ck-logo.svg" alt="Herói da CK Conscious Knowledge" width="96" height="96" loading="lazy">
+        <dl>
+          <div><dt>Ficha</dt><dd>personagem / mascote</dd></div>
+          <div><dt>Exemplo</dt><dd>herói CK</dd></div>
+          <div><dt>Paleta</dt><dd><i style="background:#a308c8"></i><i style="background:#640187"></i><i style="background:#fccf02"></i><i style="background:#050407"></i></dd></div>
+          <div><dt>Saída</dt><dd>briefing e prompt</dd></div>
+        </dl>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- AI DELIVERY CENTER (noite) -->
+<section class="entrega" id="entrega" aria-labelledby="entTitulo">
+  <div class="entrega-fixo">
+    <div class="ent-txt">
+      <p class="rotulo">AI Delivery Center</p>
+      <h2 id="entTitulo" class="titulo-sec">19 documentos. <em>Um pacote.</em></h2>
+      <p class="sec-lead">Visão, requisitos, escopo, arquitetura, dados, UX, regras, roadmap e validação, mais a identidade visual e as instruções para os agentes. Prompts para Claude Code, Codex, agentes genéricos, IA de design e IA de imagem.</p>
+      <ul class="ent-formatos"><li>ZIP</li><li>JSON</li><li>Markdown</li></ul>
+      <p class="ent-cont rotulo"><b id="entCont">00</b> de 19 documentos</p>
+    </div>
+    <div class="leque" id="leque" aria-hidden="true">
+      <div class="leque-palco" id="lequePalco"></div>
+      <div class="pacote" id="pacote">
+        <div class="pac-brilho"></div><div class="pac-tampa"></div>
+        <div class="pac-frente"><span>pacote-final.zip</span><small>project · identity · ai-agents · README</small></div>
+      </div>
+    </div>
+    <ol class="sr-so">
+      <li>project/01-project-vision.md</li><li>project/02-requirements.md</li><li>project/03-product-scope.md</li><li>project/04-architecture.md</li><li>project/05-technology-stack.md</li><li>project/06-data-model.md</li><li>project/07-ux-ui-specification.md</li><li>project/08-business-rules-and-flows.md</li><li>project/09-development-roadmap.md</li><li>project/10-validation-report.md</li><li>identity/VISUAL_IDENTITY_BRIEF.md</li><li>identity/VISUAL_DESIGN_AI_PROMPT.md</li><li>identity/design-tokens.json</li><li>ai-agents/CLAUDE.md</li><li>ai-agents/AGENTS.md</li><li>ai-agents/IMPLEMENTATION_GUIDE.md</li><li>ai-agents/TASKS.md</li><li>ai-agents/DEVELOPMENT_PROMPT.md</li><li>README.md</li>
+    </ol>
+  </div>
+</section>
+
+<!-- IA OPCIONAL -->
+<section class="ia" id="ia" aria-labelledby="iaTitulo">
+  <div class="ia-grade">
+    <div class="ia-txt">
+      <p class="rotulo">Inteligência artificial</p>
+      <h2 id="iaTitulo" class="titulo-sec revela">IA opcional. <em>Com a sua chave.</em></h2>
+      <p class="sec-lead revela">Anthropic, OpenAI, Gemini e OpenRouter ficam atrás de uma camada única. Sem provedor configurado, todo o fluxo funciona com o motor local determinístico. Se a IA falhar, o motor local assume (é configurável) e você é avisado.</p>
+      <div class="ia-chave">
+        <button class="chave magnetico" type="button" role="switch" aria-checked="false" id="iaChave"><span class="chave-trilho"><span class="chave-bola"></span></span><span class="chave-txt">Provedor de IA configurado</span></button>
+        <p class="ia-estado" id="iaEstado" aria-live="polite">Nenhuma chave: o motor local conduz a descoberta e gera os documentos.</p>
+      </div>
+    </div>
+    <div class="ia-orbita" id="iaOrbita">
+      <svg class="ia-aneis" viewBox="0 0 400 400" aria-hidden="true"><circle cx="200" cy="200" r="120"/><circle cx="200" cy="200" r="178"/><path class="ia-raio" d="M200 200 L326 74"/></svg>
+      <div class="ia-nucleo"><span class="rotulo">sempre disponível</span><b>Motor local</b><small>determinístico</small></div>
+      <span class="chip" data-a="0">Anthropic</span>
+      <span class="chip" data-a="1">OpenAI</span>
+      <span class="chip" data-a="2">Gemini</span>
+      <span class="chip" data-a="3">OpenRouter</span>
+    </div>
+  </div>
+</section>
+
+<!-- SEUS DADOS -->
+<section class="dados" id="dados" aria-labelledby="dadosTitulo">
+  <div class="sec-cab">
+    <p class="rotulo">Privacidade por arquitetura</p>
+    <h2 id="dadosTitulo" class="titulo-sec revela">Seus dados ficam <em>no seu navegador.</em></h2>
+  </div>
+  <div class="dados-grade">
+    <figure class="cofre" aria-hidden="true">
+      <svg viewBox="0 0 520 380" class="cofre-svg">
+        <rect class="cf-janela" x="20" y="30" width="330" height="320" rx="14"/>
+        <path class="cf-janela" d="M20 70 H350"/>
+        <circle class="cf-ponto" cx="44" cy="50" r="5"/><circle class="cf-ponto" cx="62" cy="50" r="5"/><circle class="cf-ponto" cx="80" cy="50" r="5"/>
+        <text x="110" y="55" class="cf-url">seu navegador · IndexedDB</text>
+        <g class="cf-db">
+          <ellipse cx="120" cy="140" rx="56" ry="16"/><path d="M64 140 V196 A56 16 0 0 0 176 196 V140"/><path d="M64 168 A56 16 0 0 0 176 168"/>
+          <text x="120" y="226" class="cf-rot">projetos</text><text x="120" y="244" class="cf-rot">e versões</text>
+        </g>
+        <g class="cf-db cf-db2">
+          <ellipse cx="250" cy="140" rx="56" ry="16"/><path d="M194 140 V196 A56 16 0 0 0 306 196 V140"/><path d="M194 168 A56 16 0 0 0 306 168"/>
+          <text x="250" y="226" class="cf-rot">identidades</text><text x="250" y="244" class="cf-rot">e arquivos</text>
+        </g>
+        <g class="cf-cadeado">
+          <path class="cf-alca" d="M76 292 V274 A25 25 0 0 1 126 274 V292"/>
+          <rect class="cf-corpo" x="64" y="290" width="74" height="50" rx="8"/>
+          <circle class="cf-furo" cx="101" cy="312" r="5"/><path class="cf-furo" d="M101 316 V328"/>
+        </g>
+        <text x="156" y="300" class="cf-rot cf-rot-esq">chave de IA</text>
+        <text x="156" y="318" class="cf-rot cf-rot-esq">AES-GCM</text>
+        <text x="156" y="336" class="cf-rot cf-rot-esq">não exportável</text>
+        <g class="cf-fora">
+          <rect x="398" y="110" width="100" height="74" rx="10" class="cf-servidor"/>
+          <path d="M412 134 H484 M412 152 H470" class="cf-servidor"/>
+          <text x="448" y="206" class="cf-rot">servidor</text>
+          <path class="cf-seta" d="M352 147 H392"/>
+          <path class="cf-x" d="M362 132 L382 162 M382 132 L362 162"/>
+        </g>
+        <g class="cf-backup">
+          <path class="cf-arquivo" d="M410 250 H462 L482 270 V340 H410 Z M462 250 V270 H482"/>
+          <text x="446" y="306" class="cf-json">.json</text>
+          <path class="cf-seta2" d="M352 300 H400"/>
+        </g>
+      </svg>
+    </figure>
+    <ul class="dados-lista">
+      <li class="revela-item"><b>Sem servidor e sem login.</b> O Product Maker é um site 100% estático. Projetos, versões, arquivos e preferências ficam no IndexedDB do navegador de quem usa.</li>
+      <li class="revela-item"><b>Sua chave, só sua.</b> A chave de IA fica criptografada com uma chave AES-GCM não exportável do próprio navegador e só é enviada diretamente ao provedor escolhido.</li>
+      <li class="revela-item"><b>Backup em JSON.</b> Exporte todos os projetos, versões, identidades, arquivos e preferências num único arquivo e importe em qualquer navegador. O backup nunca inclui chaves.</li>
+      <li class="revela-item"><b>Atenção ao limpar.</b> Limpar os dados do site apaga os projetos. O backup é responsabilidade de quem usa.</li>
+    </ul>
+  </div>
+  <div class="historico">
+    <div class="hist-txt">
+      <h3 class="hist-titulo">Nada é apagado.</h3>
+      <p>Cada salvamento gera uma versão com autor, seções alteradas e motivo. Alterar algo aprovado exige motivo. Restaurar cria uma nova versão, e a comparação entre versões funciona por documento.</p>
+    </div>
+    <div class="hist-linha" id="histLinha" aria-label="Exemplo ilustrativo de histórico de versões">
+      <div class="hist-trilho"></div>
+      <div class="hist-v" data-v="1"><b>v1</b><span>descoberta inicial</span></div>
+      <div class="hist-v" data-v="2"><b>v2</b><span>escopo do MVP</span></div>
+      <div class="hist-v" data-v="3"><b>v3</b><span>nova regra de prazo</span></div>
+      <div class="hist-v hist-nova" data-v="4"><b>v4</b><span>restaurou a v2</span></div>
+      <svg class="hist-arco" viewBox="0 0 600 90" preserveAspectRatio="none" aria-hidden="true"><path d="M225 88 C 290 -10, 460 -10, 525 88"/></svg>
+    </div>
+  </div>
+</section>
+
+<!-- MODO TCC -->
+<section class="tcc" id="tcc" aria-labelledby="tccTitulo">
+  <div class="tcc-grade">
+    <div>
+      <p class="rotulo">Tipo de projeto</p>
+      <h2 id="tccTitulo" class="titulo-sec revela">Modo TCC e <em>custo zero.</em></h2>
+      <p class="sec-lead revela">Na criação do projeto, escolha entre produto real e TCC ou acadêmico, e marque custo zero. O perfil acompanha riscos, roadmap, requisitos, auditoria, documentos e os prompts para o agente.</p>
+      <div class="tcc-controles">
+        <div class="seg" role="radiogroup" aria-label="Tipo de projeto">
+          <button type="button" role="radio" aria-checked="true" data-tipo="real">Produto real</button>
+          <button type="button" role="radio" aria-checked="false" data-tipo="tcc">TCC / acadêmico</button>
+        </div>
+        <label class="marca-caixa"><input type="checkbox" id="tccCusto"><span class="mc-caixa" aria-hidden="true"></span>Custo zero</label>
+      </div>
+    </div>
+    <div class="tcc-folha" aria-live="polite">
+      <p class="rotulo">Efeito na especificação · prévia</p>
+      <div class="tcc-bloco"><h3>A descoberta pergunta sobre</h3><ul id="tccPerg"></ul></div>
+      <div class="tcc-bloco"><h3>A arquitetura recomenda</h3><ul id="tccArq"></ul></div>
+    </div>
+  </div>
+</section>
+
+<!-- CHAMADA FINAL -->
+<section class="final" id="comecar" aria-labelledby="finalTitulo">
+  <svg class="planta" viewBox="0 0 1200 640" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+    <g class="pl-grade"><path d="M0 80 H1200 M0 560 H1200 M80 0 V640 M1120 0 V640"/></g>
+    <g class="pl-linha">
+      <circle cx="380" cy="320" r="210"/><circle cx="380" cy="320" r="172"/><circle cx="380" cy="320" r="136"/>
+      <path d="M380 90 V550 M150 320 H610"/>
+      <rect x="290" y="250" width="180" height="140" rx="6"/>
+      <path d="M290 280 H470 M320 310 H440 M320 336 H410"/>
+      <circle cx="380" cy="190" r="26"/>
+      <path d="M232 168 L270 196 M528 168 L490 196 M232 472 L290 390 M528 472 L470 390"/>
+      <path d="M700 470 H1080 M700 470 V170 L890 110 L1080 170 V470 M700 170 H1080 M760 470 V250 H860 V470 M920 470 V300 H1020 V470 M890 110 V60"/>
+      <path d="M720 400 H840 M940 400 H1000 M940 360 H1000"/>
+    </g>
+    <g class="pl-cota">
+      <path d="M700 520 H1080 M700 510 V530 M1080 510 V530 M714 514 L700 520 L714 526 M1066 514 L1080 520 L1066 526"/>
+      <path d="M1110 170 V470 M1100 170 H1120 M1100 470 H1120 M1104 184 L1110 170 L1116 184 M1104 456 L1110 470 L1116 456"/>
+      <path d="M170 560 H590 M170 550 V570 M590 550 V570"/>
+    </g>
+    <g class="pl-txt">
+      <text x="890" y="548">10 FASES</text>
+      <text x="1134" y="324" transform="rotate(90 1134 324)">19 DOCUMENTOS</text>
+      <text x="380" y="598">PLANTA · VISTA SUPERIOR</text>
+      <text x="890" y="96">PACOTE FINAL</text>
+    </g>
+  </svg>
+  <div class="final-txt">
+    <p class="rotulo">Folha 10 de 10</p>
+    <h2 id="finalTitulo" class="final-titulo">Comece pela <em>faísca.</em></h2>
+    <p class="sec-lead">Uma frase basta para a primeira pergunta. O resto vira planta: requisitos, arquitetura, telas, regras, tarefas e o pacote para os agentes.</p>
+    <div class="acoes acoes-centro">
+      <a class="btn btn-roxo magnetico" href="app.html#/novo"><span class="btn-fundo"></span><span class="btn-txt">Começar um projeto</span><svg class="btn-seta" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+      <a class="btn btn-linha magnetico" href="app.html#/configuracoes"><span class="btn-fundo"></span><span class="btn-txt">Importar backup</span><svg class="btn-seta" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg></a>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer class="rodape">
+  <div class="rod-marca">
+    <img src="brand/logo-ck-origem.webp" alt="Emblema CK Conscious Knowledge" width="120" height="180" loading="lazy">
+    <div>
+      <p class="rod-nome">CK Product Maker</p>
+      <p class="rod-assina">Um produto CK Group · Conscious Knowledge</p>
+    </div>
+  </div>
+  <nav class="rod-links" aria-label="Rodapé">
+    <a href="#metodo">Método</a><a href="#descoberta">Descoberta</a><a href="#entrega">Entrega</a><a href="#ia">IA opcional</a><a href="#dados">Seus dados</a><a href="#tcc">Modo TCC</a><a href="app.html">Abrir o app</a>
+  </nav>
+  <p class="rod-fim rotulo">Site estático · dados no IndexedDB · backup em JSON</p>
+</footer>
+
+<script src="inicio/vendor/gsap/gsap.min.js"></script>
+<script src="inicio/vendor/gsap/ScrollTrigger.min.js"></script>
+<script src="inicio/vendor/gsap/SplitText.min.js"></script>
+<script src="inicio/vendor/gsap/DrawSVGPlugin.min.js"></script>
+<script src="inicio/vendor/gsap/ScrambleTextPlugin.min.js"></script>
+<script src="inicio/vendor/gsap/CustomEase.min.js"></script>
+<script src="inicio/main.js"></script>
+<script type="module" src="inicio/cena.js"></script>
+</body>
+</html>

@@ -1,0 +1,10 @@
+GSAP 3.15.1 (GreenSock Animation Platform)
+https://gsap.com
+
+Arquivos: gsap.min.js, ScrollTrigger.min.js, SplitText.min.js, DrawSVGPlugin.min.js,
+ScrambleTextPlugin.min.js e CustomEase.min.js, sem alteração.
+
+Copyright 2026, GreenSock. Todos os direitos reservados.
+Uso sujeito aos termos da licença padrão da GSAP: https://gsap.com/standard-license
+A GSAP, incluindo os plugins, é gratuita também para uso comercial desde a aquisição pela Webflow.
+Os avisos de licença originais estão preservados no início de cada arquivo.
